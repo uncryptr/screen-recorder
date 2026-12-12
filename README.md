@@ -61,9 +61,11 @@ While you are choosing the area, press <kbd>Tab</kbd>. When you let go, the scre
 ## Record your screen
 
 1. Press <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>5</kbd>.
-2. In the toolbar, choose **Record Entire Screen** or **Record Selected Portion** (the two buttons with a small dot). For a part of the screen, drag the dashed frame into place, or click a window to fit the frame to it.
-3. Click **Record**.
-4. To stop, click the stop button in the menu bar at the top of the screen.
+2. In the toolbar, pick one of the three buttons with a small dot:
+   - **Record Entire Screen**, then click **Record**.
+   - **Record Selected Window**, then click the window you want. Recording starts right away and shows only that window, even if you move it or other windows cover it.
+   - **Record Selected Portion**: drag the dashed frame into place (or click a window to fit the frame to it), then click **Record**.
+3. To stop, click the stop button in the menu bar at the top of the screen.
 
 To record your voice too, choose a microphone under **Options** before you start. While recording, you can drag the dashed frame to show a different part of the screen.
 
