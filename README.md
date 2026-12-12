@@ -20,7 +20,7 @@ On first launch:
 
 1. The app asks to turn off the system's screenshot shortcuts (Cmd+Shift+4, Ctrl+Cmd+Shift+4, Cmd+Shift+5). While they are on, macOS handles those keys itself and this app never sees them. `scripts/restore-system-shortcut.sh` turns them back on.
 2. The first time you open the toolbar, macOS asks for **Screen Recording** permission. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording, then reopen the app.
-3. Turn on **Options > Open at Login** so the shortcut works after a restart.
+3. Nothing else: the app keeps itself running. It writes a launch agent to `~/Library/LaunchAgents/local.screen-recorder.plist`, so it starts at login and is restarted if it ever crashes (errors go to `~/Library/Logs/Screen Recorder.log`). **Quit** stops it until the next login; **Options > Open at Login** removes the agent. macOS shows a one-time "App Background Activity" notice for it.
 
 ### Why setup-signing.sh
 
@@ -60,11 +60,28 @@ Options:
 - **Timer**: none, 5 or 10 seconds
 - **Microphone** (recording modes): none or any connected input
 - **Show Floating Thumbnail**, **Remember Last Selection**, **Show Mouse Pointer** (screenshots) or **Show Mouse Clicks** (recordings)
-- **Open at Login**, **Quit**
+- **Open at Login** (on by default, see above), **Quit**
 
 On first launch the app takes over your settings from the system toolbar (save location, last mode, thumbnail, pointer and clicks).
 
 Files are named like the system's: `Screenshot 2026-12-12 at 14.23.45.png`, `Screen Recording 2026-12-12 at 14.23.45.mp4`. Screenshots are PNGs with the display's DPI, so Retina captures open at their actual size.
+
+### Annotating screenshots
+
+Screenshots have two modes. By default they are saved right away. Press **Tab** while choosing a region or window (Cmd+Shift+4, or a screenshot mode of the toolbar, where the pencil button does the same) to annotate instead: the capture stays on screen with a tool bar next to it. Every new capture starts in the default mode.
+
+| Tool | Key | |
+| --- | --- | --- |
+| Select and move | V | Click a shape to select it, drag to move, Delete removes it. Color and width apply to the selection |
+| Rectangle, Ellipse | R, E | Shift for a square or circle |
+| Line, Arrow | L, A | Shift snaps to 45 degrees |
+| Pen | P | Freehand |
+| Highlighter | H | Marker-style box |
+| Text | T | Click to type, Return to finish |
+| Numbered step | S | Each click adds the next number |
+| Pixelate | B | Hides what's under the box |
+
+Seven colors and three stroke widths; tool, color and width are remembered. Cmd+Z and Shift+Cmd+Z undo and redo. **Save** (Return or Cmd+S) saves like any screenshot, **Copy** (Cmd+C) copies to the clipboard, Esc discards.
 
 ### The floating thumbnail
 
@@ -97,6 +114,7 @@ ffprobe test.mp4
 | --- | --- |
 | `Sources/ScreenRecorder/App` | Entry point, `AppController` (session flow), preferences, global hot key, system shortcut switch |
 | `Sources/ScreenRecorder/Toolbar` | The floating toolbar (SwiftUI in an `NSPanel`) and the Options menu |
+| `Sources/ScreenRecorder/Annotate` | Annotation editor: shapes, canvas, tool bar |
 | `Sources/ScreenRecorder/Overlay` | Selection overlay, Cmd+Shift+4 overlay, window and screen pickers, recording frame, countdown |
 | `Sources/ScreenRecorder/Capture` | `Recorder` (SCStream + SCRecordingOutput to MP4), `Screenshotter` (SCScreenshotManager), display helpers |
 | `Sources/ScreenRecorder/Output` | File naming and save destinations, floating thumbnail |
@@ -108,9 +126,9 @@ The app's own windows (toolbar, overlays, thumbnail) are excluded from every cap
 ## Uninstall
 
 ```sh
+launchctl bootout gui/$(id -u)/local.screen-recorder
+rm ~/Library/LaunchAgents/local.screen-recorder.plist
 scripts/restore-system-shortcut.sh
 rm -rf ~/Applications/"Screen Recorder.app"
 defaults delete local.screen-recorder
 ```
-
-Turn off Open at Login first, or remove the app under System Settings > General > Login Items.
