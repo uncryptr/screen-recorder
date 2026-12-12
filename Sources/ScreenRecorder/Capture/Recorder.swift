@@ -14,11 +14,11 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, @unchecked Sen
         var microphoneID: String?
         var showClicks: Bool
         var frameRate: Int32 = 60
+        /// x264 constant quality; 18 keeps small text sharp.
+        var crf: Float = 18
     }
 
-    /// x264 settings. CRF 18 keeps small text sharp.
     static let preset = "veryfast"
-    static let crf: Float = 18
 
     let outputURL: URL
     /// Called on the main queue when the stream ends without `stop()` (e.g. stopped from the system's
@@ -118,7 +118,7 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, @unchecked Sen
     }
 
     private func setUpEncoderAndWriter(width: Int, height: Int) throws {
-        guard let encoder = xs_open(Int32(width), Int32(height), Self.preset, Self.crf, options.frameRate) else {
+        guard let encoder = xs_open(Int32(width), Int32(height), Self.preset, options.crf, options.frameRate) else {
             throw RecorderError.encoder
         }
         self.encoder = encoder

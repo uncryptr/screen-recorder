@@ -221,6 +221,21 @@ private struct OptionsMenu: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
+
+                Section("Video") {
+                    Picker("Frame Rate", selection: $prefs.frameRate) {
+                        ForEach(Preferences.frameRates, id: \.self) { fps in
+                            Text("\(fps) fps").tag(fps)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    Picker("Quality", selection: $prefs.videoQuality) {
+                        ForEach(VideoQuality.allCases, id: \.self) { quality in
+                            Text(quality.title).tag(quality)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
             }
 
             Section("Options") {

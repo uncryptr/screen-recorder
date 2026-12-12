@@ -37,6 +37,28 @@ enum CaptureMode: String, CaseIterable {
     }
 }
 
+/// x264 constant quality for recordings. Lower CRF means sharper and larger.
+enum VideoQuality: String, CaseIterable {
+    case high, medium, low
+
+    var title: String {
+        switch self {
+        case .high: "High"
+        case .medium: "Medium"
+        case .low: "Low"
+        }
+    }
+
+    /// On screen content, Medium makes files about 30% smaller than High, Low about half the size.
+    var crf: Float {
+        switch self {
+        case .high: 18
+        case .medium: 23
+        case .low: 28
+        }
+    }
+}
+
 enum SaveDestination: Hashable {
     case desktop
     case documents
@@ -109,6 +131,11 @@ final class Preferences: ObservableObject {
     @Published var rememberSelection: Bool { didSet { defaults.set(rememberSelection, forKey: "rememberSelection") } }
     @Published var showPointer: Bool { didSet { defaults.set(showPointer, forKey: "showPointer") } }
     @Published var showClicks: Bool { didSet { defaults.set(showClicks, forKey: "showClicks") } }
+    /// Most frames per second a recording gets; frames where nothing changed are left out anyway.
+    @Published var frameRate: Int { didSet { defaults.set(frameRate, forKey: "frameRate") } }
+    @Published var videoQuality: VideoQuality { didSet { defaults.set(videoQuality.rawValue, forKey: "videoQuality") } }
+
+    static let frameRates = [60, 30, 24, 15]
 
     var lastSelection: ScreenSelection? {
         get {
@@ -139,6 +166,9 @@ final class Preferences: ObservableObject {
         rememberSelection = d.object(forKey: "rememberSelection") as? Bool ?? true
         showPointer = d.bool(forKey: "showPointer")
         showClicks = d.bool(forKey: "showClicks")
+        let fps = d.integer(forKey: "frameRate")
+        frameRate = Self.frameRates.contains(fps) ? fps : 60
+        videoQuality = VideoQuality(rawValue: d.string(forKey: "videoQuality") ?? "") ?? .high
     }
 
     func chooseFolder(_ url: URL) {

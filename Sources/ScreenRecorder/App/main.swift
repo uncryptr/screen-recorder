@@ -24,8 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 let arguments = CommandLine.arguments
 if let index = arguments.firstIndex(of: "--record-test") {
-    // Diagnostic: `ScreenRecorder --record-test <seconds> <output.mp4> [--mic] [--window]` records the main
-    // display, or with --window the frontmost normal window.
+    // Diagnostic: `ScreenRecorder --record-test <seconds> <output.mp4> [--mic] [--window] [--fps n] [--crf n]`
+    // records the main display, or with --window the frontmost normal window.
     let seconds = arguments.count > index + 1 ? Double(arguments[index + 1]) ?? 3 : 3
     let path = arguments.count > index + 2 ? arguments[index + 2] : "record-test.mp4"
     let url = URL(fileURLWithPath: path)
@@ -38,7 +38,12 @@ if let index = arguments.firstIndex(of: "--record-test") {
             } else {
                 .display(CGMainDisplayID())
             }
-            let recorder = Recorder(options: .init(target: target, microphoneID: mic, showClicks: false),
+            func value(_ flag: String) -> String? {
+                arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+            }
+            let recorder = Recorder(options: .init(target: target, microphoneID: mic, showClicks: false,
+                                                   frameRate: Int32(value("--fps") ?? "") ?? 60,
+                                                   crf: Float(value("--crf") ?? "") ?? 18),
                                     outputURL: url)
             try await recorder.start()
             try await Task.sleep(for: .seconds(seconds))

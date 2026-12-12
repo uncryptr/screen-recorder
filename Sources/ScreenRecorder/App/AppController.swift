@@ -335,7 +335,8 @@ final class AppController: ObservableObject {
         Task {
             let micID = await usableMicrophoneID()
             let url = OutputHandler.scratchFolder.appendingPathComponent(OutputHandler.fileName(for: .recording))
-            let recorder = Recorder(options: .init(target: target, microphoneID: micID, showClicks: prefs.showClicks),
+            let recorder = Recorder(options: .init(target: target, microphoneID: micID, showClicks: prefs.showClicks,
+                                                   frameRate: Int32(prefs.frameRate), crf: prefs.videoQuality.crf),
                                     outputURL: url)
             recorder.onUnexpectedStop = { [weak self, weak recorder] _ in
                 guard let self, let recorder, self.recorder === recorder else { return }
