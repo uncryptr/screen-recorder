@@ -1,118 +1,97 @@
-<p align="center">
-  <img src="Resources/AppIcon.png" width="128" height="128" alt="">
-</p>
-
-<h1 align="center">Screen Recorder</h1>
-
-<p align="center">
-  A modern drop-in replacement for the macOS screenshot toolbar.<br>
-  Records straight to MP4, takes over Cmd+Shift+5 and Cmd+Shift+4, and annotates screenshots.
-</p>
+<h1 align="center">
+  <img src="Resources/AppIcon.png" width="128" height="128" alt=""><br>
+  Screen Recorder
+</h1>
 
 <p align="center">
-  <a href="../../releases/latest"><b>Download the DMG</b></a> for macOS 26 on Apple silicon
+  A modern drop-in replacement for the Mac's screenshot tool.<br>
+  Same shortcuts, same toolbar, but videos are saved as MP4 and you can draw on screenshots.
 </p>
 
-![The toolbar with a selected area, as with Cmd+Shift+5](docs/toolbar.jpg)
+<p align="center">
+  <a href="../../releases/latest"><b>Download</b></a> for Macs with an Apple chip (M1 or newer) and macOS Tahoe 26
+</p>
 
-The system toolbar only records MOV. This app has the same toolbar, modes and options, and saves recordings as MP4 (H.264 and AAC) that play everywhere, encoded with x264 while you record: about 1 to 2 Mbit/s for a Retina screen, 5 to 6 times smaller than the system's files at the same quality, with no conversion step after stopping.
+![The toolbar with a selected area](docs/toolbar.jpg)
 
-On top of the system version:
+## Why use it
 
-- Press **Tab** while choosing a screenshot area to draw on it before saving: arrows, shapes, text, numbered steps, highlighter and pixelate.
-- Click a window to set the selection to its frame, and drag the recorded area to a new place while recording.
-- Recordings land in Downloads by default, screenshots wherever Save to points.
+- **Videos that play everywhere.** The Mac's own recorder saves `.mov` files. This one saves `.mp4`, which works on Windows, phones, in browsers, chat apps and email. The files are also about five times smaller.
+- **Draw on screenshots.** Add arrows, boxes, text and numbers, or blur out private details before you save.
+- **Nothing new to learn.** It uses the same keyboard shortcuts and looks like the tool you already know.
 
-![Annotating a screenshot](docs/annotate.jpg)
+![Drawing on a screenshot](docs/annotate.jpg)
 
 ## Install
 
-1. Download `Screen-Recorder-<version>.dmg` from [Releases](../../releases/latest), open it and drag **Screen Recorder** to Applications. Opening the app straight from the disk image works too: it offers to move itself.
-2. The app is not notarized by Apple, so macOS blocks the first launch. Open **System Settings > Privacy & Security**, scroll down to the message about Screen Recorder and click **Open Anyway**. Alternatively, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Screen Recorder.app"`.
-3. The app asks to turn off the system's screenshot shortcuts (Cmd+Shift+4, Ctrl+Cmd+Shift+4, Cmd+Shift+5). While they are on, macOS handles those keys itself. To give them back to macOS later, turn them on again in System Settings > Keyboard > Keyboard Shortcuts > Screenshots.
-4. The first time you open the toolbar, macOS asks for **Screen Recording** permission. Allow it under Privacy & Security > Screen & System Audio Recording, then press Cmd+Shift+5 again.
+1. Click **Download** above. On the page that opens, click the file `Screen-Recorder-....dmg` under **Assets**, then open it from your Downloads folder.
+2. In the window that opens, drag **Screen Recorder** onto the **Applications** folder.
+3. Open Screen Recorder from your Applications folder. The first time, macOS refuses to open it, because the app doesn't come from the App Store or a registered Apple developer. Click **Done**, then:
+   - open **System Settings** and go to **Privacy & Security**,
+   - scroll down to the message about Screen Recorder, click **Open Anyway** and confirm with your password or Touch ID.
 
-After that the app keeps itself running: it starts at login and is restarted if it crashes (see [Running in the background](#running-in-the-background)). To update, drag the new version to Applications and open it; it replaces the running copy.
+   You only have to do this once.
+4. The app asks to take over the screenshot shortcuts. Click **Turn Off System Shortcuts**. Otherwise the keys keep opening Apple's tool.
+5. Press <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>5</kbd>. The first time, macOS asks whether Screen Recorder may record the screen. Click **Open System Settings**, switch on **Screen Recorder** and, if asked, click **Quit & Reopen**.
 
-## Usage
+That's it. From now on the app starts by itself when you log in. It has no icon in the Dock.
 
-| Key | Action |
+## Take a screenshot
+
+| Press | What happens |
 | --- | --- |
-| Cmd+Shift+5 | Open or close the toolbar. While recording: show the toolbar with the stop button |
-| Cmd+Shift+4 | Drag a region to take a screenshot right away (see below) |
-| Ctrl+Cmd+Shift+4 | The same, copied to the clipboard |
-| Return | Capture or start recording |
-| Esc | Close the toolbar, cancel the timer |
-| Ctrl+Cmd+Esc | Stop recording |
+| <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>4</kbd> | Drag over the area you want. The screenshot is taken when you let go. |
+| <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>4</kbd>, then <kbd>Space</kbd> | Click a window to take a screenshot of just that window. |
+| <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>5</kbd> | Opens the toolbar, where you choose the whole screen, a window or an area. |
 
-While recording, a stop button with the elapsed time sits in the menu bar.
+Hold <kbd>Control</kbd> as well to copy the screenshot instead of saving it, so you can paste it straight into a chat or document. Press <kbd>Esc</kbd> to cancel.
 
-Toolbar modes, from left to right: capture entire screen, capture selected window, capture selected portion, record entire screen, record selected portion. With more than one display, the entire screen modes ask you to click the screen you want.
+A small preview appears in the bottom right corner. Click it to open the screenshot, or drag it into another app.
 
-The selection can be drawn, moved and resized with the handles; double-click inside it to start. The size in pixels shows while you drag. Outside the selection, the window under the pointer is highlighted: click to set the selection to that window's frame, or drag to draw your own.
+## Draw on a screenshot
 
-While a selected portion is recorded, a dashed outline marks it. Drag the outline to move the recorded area; the video keeps its size. Clicks inside the outline go to the apps underneath.
+While you are choosing the area, press <kbd>Tab</kbd>. When you let go, the screenshot stays on screen with a row of tools below it. In the toolbar, the pencil button does the same.
 
-### Cmd+Shift+4
+- Pick a tool, a color and a line thickness, then draw on the screenshot.
+- The tools: arrow, box, circle, line, pen, highlighter, text, numbered steps and pixelate (to hide passwords or names).
+- To change something you drew, choose the pointer tool on the left and click it. Drag it to move it, drag the white dots to make it bigger or smaller, or press <kbd>Delete</kbd> to remove it.
+- <kbd>Command</kbd> <kbd>Z</kbd> undoes the last step.
+- Click **Save** (or press <kbd>Return</kbd>) to save, **Copy** to copy it, or press <kbd>Esc</kbd> to throw it away.
 
-Drag a region and it is captured on release, saved like the toolbar's screenshots (same Save to option, thumbnail, file name). The pointer shows its coordinates, the drag its size in points.
+## Record your screen
 
-- Space: switch between region and window. In window mode, click a window to capture it; Option-click leaves out its shadow.
-- While dragging: Shift locks one edge, Option resizes around the start point, holding Space moves the selection.
-- Hold Control when releasing to copy to the clipboard instead.
-- Esc cancels.
+1. Press <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>5</kbd>.
+2. In the toolbar, choose **Record Entire Screen** or **Record Selected Portion** (the two buttons with a small dot). For a part of the screen, drag the dashed frame into place, or click a window to fit the frame to it.
+3. Click **Record**.
+4. To stop, click the stop button in the menu bar at the top of the screen.
 
-Options:
+To record your voice too, choose a microphone under **Options** before you start. While recording, you can drag the dashed frame to show a different part of the screen.
 
-- **Save to**: Desktop, Documents, Downloads (the default), Clipboard, Mail, Messages, Preview or QuickTime Player, or any folder (the last three are listed). Recordings are always kept as a file: with Clipboard, Mail, Messages or QuickTime Player they go to Downloads and that file is copied or handed on
-- **Timer**: none, 5 or 10 seconds
-- **Microphone** (recording modes): none or any connected input
-- **Show Floating Thumbnail**, **Remember Last Selection**, **Show Mouse Pointer** (screenshots) or **Show Mouse Clicks** (recordings)
-- **Open at Login** (on by default, see above), **Quit**
+## Where your files go
 
-On first launch the app takes over your settings from the system toolbar (save location, last mode, thumbnail, pointer and clicks).
+Screenshots and recordings are saved in your **Downloads** folder. If you had picked a different folder for the Mac's own screenshots, that folder is used instead.
 
-Files are named like the system's: `Screenshot 2026-12-12 at 14.23.45.png`, `Screen Recording 2026-12-12 at 14.23.45.mp4`. Screenshots are PNGs with the display's DPI, so Retina captures open at their actual size.
+To change it, press <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>5</kbd>, click **Options** and choose a place under **Save to**, for example the Desktop. If you choose Clipboard, recordings still go to Downloads, because a video can't be pasted.
 
-### Annotating screenshots
+**Options** also has a timer (5 or 10 seconds before the capture starts) and settings for the preview and the mouse pointer.
 
-Screenshots have two modes. By default they are saved right away. Press **Tab** while choosing a region or window (Cmd+Shift+4, or a screenshot mode of the toolbar, where the pencil button does the same) to annotate instead: the capture stays on screen with a tool bar next to it. Every new capture starts in the default mode.
+## Questions
 
-| Tool | Key | |
-| --- | --- | --- |
-| Select and move | V | Click a shape to select it and drag to move it. Its handles resize boxes, scale text, steps and pen strokes, and move the ends of lines and arrows (Shift keeps the proportions or snaps to 45 degrees). Delete removes it; color and width apply to the selection |
-| Rectangle, Ellipse | R, E | Shift for a square or circle |
-| Line, Arrow | L, A | Shift snaps to 45 degrees |
-| Pen | P | Freehand |
-| Highlighter | H | Marker-style box |
-| Text | T | Click to type, Return to finish |
-| Numbered step | S | Each click adds the next number |
-| Pixelate | B | Hides what's under the box |
+**macOS says the app can't be opened.**
+Repeat step 3 of the installation: System Settings, Privacy & Security, Open Anyway.
 
-A shape you just drew stays selected, so its handles work right away with any tool. Seven colors and three stroke widths; tool, color and width are remembered. Cmd+Z and Shift+Cmd+Z undo and redo. **Save** (Return or Cmd+S) saves like any screenshot, **Copy** (Cmd+C) copies to the clipboard, Esc discards.
+**The shortcut still opens Apple's screenshot tool.**
+Open Screen Recorder from the Applications folder again and click **Turn Off System Shortcuts** when it asks.
 
-### The floating thumbnail
+**The recording only shows my wallpaper, or the app keeps asking for permission.**
+Open System Settings, Privacy & Security, Screen & System Audio Recording, and make sure Screen Recorder is switched on. Then open the app again.
 
-Click to open the file (Preview for screenshots, QuickTime Player for recordings), drag it into another app, swipe right to dismiss, or right-click for Show in Finder, Copy and Move to Trash.
-
-### Differences from the system toolbar
-
-- The file is saved right away, not when the thumbnail disappears.
-- Clicking the thumbnail opens the file in Preview or QuickTime Player instead of the built-in markup and trim view.
-- Clicking a window sets the selection to it, and the recorded area can be moved during a recording (see above).
-- Options also has Open at Login and Quit, because the app has no Dock icon or menu.
-
-## Running in the background
-
-The app has no Dock icon. It writes a launch agent to `~/Library/LaunchAgents/local.screen-recorder.plist`, so launchd starts it at login and restarts it after a crash (errors go to `~/Library/Logs/Screen Recorder.log`). **Quit** in the Options menu stops it until the next login; **Options > Open at Login** removes the agent. macOS shows a one-time "App Background Activity" notice for it.
+**How do I update?**
+Download the new version, drag it to Applications like the first time (replace the old one) and open it.
 
 ## Uninstall
 
-```sh
-launchctl bootout gui/$(id -u)/local.screen-recorder
-rm ~/Library/LaunchAgents/local.screen-recorder.plist
-rm -rf "/Applications/Screen Recorder.app" ~/Applications/"Screen Recorder.app"
-defaults delete local.screen-recorder
-```
-
-Then turn the system's shortcuts back on in System Settings > Keyboard > Keyboard Shortcuts > Screenshots.
+1. Press <kbd>Shift</kbd> <kbd>Command</kbd> <kbd>5</kbd>, click **Options** and switch off **Open at Login**.
+2. In the same menu, click **Quit Screen Recorder**.
+3. Drag Screen Recorder from your Applications folder to the Trash.
+4. To get Apple's screenshot shortcuts back, open System Settings, Keyboard, Keyboard Shortcuts, Screenshots, and switch them on again.
