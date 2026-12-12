@@ -8,6 +8,8 @@
 	<string>Screen Recorder</string>
 	<key>CFBundleExecutable</key>
 	<string>ScreenRecorder</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.screen-recorder</string>
 	<key>CFBundleInfoDictionaryVersion</key>
