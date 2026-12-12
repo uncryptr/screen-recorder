@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "build/Screen Recorder.app" (release, arm64 + x86_64) and signs it.
+# Builds "build/Screen Recorder.app" (release, Apple silicon) and signs it. Needs `brew install x264`.
 # Signs with the "Screen Recorder Local Signing" certificate if it exists (see setup-signing.sh),
 # so the Screen Recording permission survives rebuilds. Otherwise signs ad hoc.
 set -euo pipefail
@@ -8,8 +8,8 @@ cd "$(dirname "$0")/.."
 APP="build/Screen Recorder.app"
 IDENTITY="${SIGN_IDENTITY:-Screen Recorder Local Signing}"
 
-swift build -c release --arch arm64 --arch x86_64
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/ScreenRecorder"
+swift build -c release --arch arm64
+BIN="$(swift build -c release --arch arm64 --show-bin-path)/ScreenRecorder"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

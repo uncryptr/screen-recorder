@@ -2,12 +2,13 @@
 
 A replacement for the macOS screenshot tools (Cmd+Shift+5 and Cmd+Shift+4) that saves screen recordings as MP4 instead of MOV. It has the same toolbar, modes and options as the system version, and screenshots work too, so it can take over the shortcuts completely.
 
-Recordings go straight from ScreenCaptureKit into an MP4 file (H.264 video, AAC audio from the microphone). Nothing is converted afterwards.
+Recordings are encoded with x264 while recording (`veryfast`, CRF 18) and written as MP4 (H.264 High, AAC audio from the microphone). That is 5 to 6 times smaller than the system recorder's files at the same quality, with no step after stopping: about 1 to 2 Mbit/s for a Retina screen instead of 3 to 9. It uses one to two CPU cores while the screen changes.
 
 ## Requirements
 
-- macOS 15 or later (built and tested on macOS 26)
-- Xcode 16 or later, or the matching command line tools, to build
+- macOS 26 on Apple silicon
+- Xcode 26 or later, or the matching command line tools, to build
+- x264 from Homebrew to build (`brew install x264`); it is linked statically, so the built app doesn't need it
 
 ## Install
 
@@ -98,7 +99,7 @@ Click to open the file (Preview for screenshots, QuickTime Player for recordings
 
 ```sh
 swift build                 # debug build
-scripts/build-app.sh        # release .app in build/ (universal: arm64 + x86_64)
+scripts/build-app.sh        # release .app in build/ (arm64)
 ```
 
 Run `.build/debug/ScreenRecorder` from a terminal that has Screen Recording permission to test without installing. To check the recording pipeline without the UI:
@@ -116,7 +117,8 @@ ffprobe test.mp4
 | `Sources/ScreenRecorder/Toolbar` | The floating toolbar (SwiftUI in an `NSPanel`) and the Options menu |
 | `Sources/ScreenRecorder/Annotate` | Annotation editor: shapes, canvas, tool bar |
 | `Sources/ScreenRecorder/Overlay` | Selection overlay, Cmd+Shift+4 overlay, window and screen pickers, recording frame, countdown |
-| `Sources/ScreenRecorder/Capture` | `Recorder` (SCStream + SCRecordingOutput to MP4), `Screenshotter` (SCScreenshotManager), display helpers |
+| `Sources/ScreenRecorder/Capture` | `Recorder` (SCStream frames into x264, AVAssetWriter for the MP4), `Screenshotter` (SCScreenshotManager), display helpers |
+| `Sources/X264Encoder` | Small C wrapper around libx264 |
 | `Sources/ScreenRecorder/Output` | File naming and save destinations, floating thumbnail |
 | `Resources` | `Info.plist`, entitlements, app icon (`AppIcon.png` is the 1024 px source) |
 | `scripts` | Build, install, signing and shortcut scripts; `make-icon.swift` redraws the icon |
