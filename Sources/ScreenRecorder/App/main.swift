@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
+            if AppLocation.moveToApplicationsIfWanted() { return }
             BackgroundAgent.resolveInstances {
                 BackgroundAgent.setUp()
                 let controller = AppController()

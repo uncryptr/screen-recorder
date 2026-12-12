@@ -19,7 +19,8 @@ enum BackgroundAgent {
     static var launchedByAgent: Bool { ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == label }
 
     /// Makes sure only one instance runs. The agent's instance takes over from one that was opened by
-    /// hand; any other second instance quits. Calls `ready` once this instance may take the hot keys.
+    /// hand, and so does a newer or moved copy opened by hand (an update); any other second instance
+    /// quits. Calls `ready` once this instance may take the hot keys.
     static func resolveInstances(ready: @escaping () -> Void) {
         DistributedNotificationCenter.default().addObserver(forName: quitNotification, object: nil, queue: .main) { note in
             guard (note.object as? String) != String(ProcessInfo.processInfo.processIdentifier) else { return }
@@ -29,7 +30,7 @@ enum BackgroundAgent {
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
             .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
         guard !others.isEmpty else { ready(); return }
-        guard launchedByAgent else { exit(0) }
+        guard launchedByAgent || others.contains(where: isOutdated) else { exit(0) }
 
         DistributedNotificationCenter.default().postNotificationName(
             quitNotification, object: String(ProcessInfo.processInfo.processIdentifier), deliverImmediately: true)
@@ -44,6 +45,15 @@ enum BackgroundAgent {
         poll(0)
     }
 
+    /// True when `other` runs from another place or started before this copy's executable was written.
+    private static func isOutdated(_ other: NSRunningApplication) -> Bool {
+        if other.bundleURL?.resolvingSymlinksInPath() != Bundle.main.bundleURL.resolvingSymlinksInPath() { return true }
+        guard let path = Bundle.main.executablePath,
+              let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
+              let launched = other.launchDate else { return false }
+        return launched < modified
+    }
+
     /// Called on every launch. Writes the agent for this copy of the app; when the app was opened by
     /// hand, loads it, and the agent's instance then takes over.
     static func setUp() {
@@ -52,7 +62,8 @@ enum BackgroundAgent {
             defaults.set(true, forKey: "agentWanted")
         }
         removeEarlierLoginItems()
-        guard defaults.bool(forKey: "agentWanted") else { return }
+        // Not from the disk image: the agent would point at a path that goes away.
+        guard defaults.bool(forKey: "agentWanted"), !AppLocation.isTemporary else { return }
         try? writePlist()
         if !launchedByAgent { load() }
     }
