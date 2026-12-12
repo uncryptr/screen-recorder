@@ -134,8 +134,6 @@ private final class ThumbnailView: NSView, NSDraggingSource {
         wantsLayer = true
         layer?.cornerRadius = 8
         layer?.masksToBounds = true
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.6).cgColor
         let imageView = NSImageView(image: image)
         imageView.imageScaling = .scaleAxesIndependently
         imageView.autoresizingMask = [.width, .height]
