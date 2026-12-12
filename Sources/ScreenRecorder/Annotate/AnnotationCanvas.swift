@@ -138,6 +138,15 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         changed()
     }
 
+    #if DEBUG
+    /// For the README screenshots.
+    func preload(_ items: [Annotation], selecting id: UUID?) {
+        annotations = items
+        selectedID = id
+        changed()
+    }
+    #endif
+
     func undo() {
         endTextEditing()
         guard let previous = undoStack.popLast() else { return }

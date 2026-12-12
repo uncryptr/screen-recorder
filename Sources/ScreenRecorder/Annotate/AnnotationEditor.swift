@@ -109,6 +109,12 @@ final class AnnotationEditor {
         return event
     }
 
+    #if DEBUG
+    /// For the README screenshots.
+    func preload(_ items: [Annotation], selecting id: UUID?) { canvas.preload(items, selecting: id) }
+    func dismiss() { finish(.cancel) }
+    #endif
+
     private func finishWithImage(copy: Bool) {
         canvas.endTextEditing()
         guard let image = canvas.render() else { finish(.cancel); return }

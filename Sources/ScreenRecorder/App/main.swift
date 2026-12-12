@@ -47,6 +47,15 @@ if let index = arguments.firstIndex(of: "--record-test") {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
     app.run()
+} else if let index = arguments.firstIndex(of: "--readme-shots") {
+    #if DEBUG
+    // Development: renders the README screenshots into the given folder.
+    let folder = URL(fileURLWithPath: arguments.count > index + 1 ? arguments[index + 1] : "docs")
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    DispatchQueue.main.async { MainActor.assumeIsolated { ReadmeShots.run(into: folder) } }
+    app.run()
+    #endif
 } else {
     let app = NSApplication.shared
     let delegate = AppDelegate()
