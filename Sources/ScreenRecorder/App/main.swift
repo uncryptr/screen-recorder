@@ -1,0 +1,52 @@
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var controller: AppController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            let controller = AppController()
+            controller.start()
+            self.controller = controller
+        }
+    }
+
+    /// Opening the app again (Finder, Spotlight, `open`) shows the toolbar, like the Screenshot app.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated { controller?.hotKeyPressed() }
+        return false
+    }
+}
+
+let arguments = CommandLine.arguments
+if let index = arguments.firstIndex(of: "--record-test") {
+    // Diagnostic: `ScreenRecorder --record-test <seconds> <output.mp4>` records the main display.
+    let seconds = arguments.count > index + 1 ? Double(arguments[index + 1]) ?? 3 : 3
+    let path = arguments.count > index + 2 ? arguments[index + 2] : "record-test.mp4"
+    let url = URL(fileURLWithPath: path)
+    try? FileManager.default.removeItem(at: url)
+    let mic = arguments.contains("--mic") ? AVCaptureDeviceDefaults.defaultMicrophoneID() : nil
+    Task {
+        do {
+            let recorder = Recorder(options: .init(target: .display(CGMainDisplayID()), microphoneID: mic, showClicks: false),
+                                    outputURL: url)
+            try await recorder.start()
+            try await Task.sleep(for: .seconds(seconds))
+            try await recorder.stop()
+            print("wrote \(url.path)")
+            exit(0)
+        } catch {
+            FileHandle.standardError.write("record-test failed: \(error)\n".data(using: .utf8)!)
+            exit(1)
+        }
+    }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+    app.run()
+} else {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    app.run()
+}
