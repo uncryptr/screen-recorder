@@ -6,10 +6,13 @@ enum CaptureMode: String, CaseIterable {
     case screenshotWindow
     case screenshotSelection
     case recordScreen
+    case recordWindow
     case recordSelection
 
-    var isRecording: Bool { self == .recordScreen || self == .recordSelection }
+    var isRecording: Bool { self == .recordScreen || self == .recordWindow || self == .recordSelection }
     var usesSelection: Bool { self == .screenshotSelection || self == .recordSelection }
+    /// Click a window to start; there is no Capture/Record button.
+    var picksWindow: Bool { self == .screenshotWindow || self == .recordWindow }
 
     var title: String {
         switch self {
@@ -17,6 +20,7 @@ enum CaptureMode: String, CaseIterable {
         case .screenshotWindow: "Capture Selected Window"
         case .screenshotSelection: "Capture Selected Portion"
         case .recordScreen: "Record Entire Screen"
+        case .recordWindow: "Record Selected Window"
         case .recordSelection: "Record Selected Portion"
         }
     }
@@ -27,6 +31,7 @@ enum CaptureMode: String, CaseIterable {
         case .screenshotWindow: "macwindow"
         case .screenshotSelection: "rectangle.dashed"
         case .recordScreen: "rectangle.inset.filled.badge.record"
+        case .recordWindow: ToolbarIconButton.windowRecordSymbol
         case .recordSelection: "rectangle.dashed.badge.record"
         }
     }

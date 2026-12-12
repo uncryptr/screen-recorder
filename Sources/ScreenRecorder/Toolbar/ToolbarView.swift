@@ -24,10 +24,10 @@ struct ToolbarView: View {
                 .disabled(prefs.mode.isRecording)
                 .opacity(prefs.mode.isRecording ? 0.35 : 1)
                 ToolbarDivider()
-                ForEach([CaptureMode.recordScreen, .recordSelection], id: \.self, content: modeButton)
+                ForEach([CaptureMode.recordScreen, .recordWindow, .recordSelection], id: \.self, content: modeButton)
                 ToolbarDivider()
                 OptionsMenu(prefs: prefs, controller: controller)
-                if prefs.mode != .screenshotWindow {
+                if !prefs.mode.picksWindow {
                     captureButton
                 }
             }
@@ -87,6 +87,9 @@ func elapsedString(from start: Date, to now: Date) -> String {
 }
 
 struct ToolbarIconButton: View {
+    /// SF Symbols has no window with a record badge; this name draws one.
+    static let windowRecordSymbol = "macwindow.badge.record"
+
     let symbol: String
     let help: String
     var size: CGFloat = 20
@@ -98,12 +101,37 @@ struct ToolbarIconButton: View {
     @State private var hovering = false
     @Environment(\.toolbarTooltip) private var tooltip
 
+    @ViewBuilder private var icon: some View {
+        if symbol == Self.windowRecordSymbol {
+            // Like the system's .badge.record symbols: the window is cut away around the badge.
+            let badge = size * 0.64
+            Image(systemName: "macwindow")
+                .mask {
+                    Rectangle()
+                        .overlay(alignment: .bottomTrailing) {
+                            Circle()
+                                .frame(width: badge + 3, height: badge + 3)
+                                .offset(x: badge * 0.24 + 1.5, y: badge * 0.2 + 1.5)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "record.circle")
+                        .font(.system(size: badge, weight: .bold))
+                        .offset(x: badge * 0.24, y: badge * 0.2)
+                }
+        } else {
+            Image(systemName: symbol)
+        }
+    }
+
     var body: some View {
         Button {
             tooltip?.hide()
             action()
         } label: {
-            Image(systemName: symbol)
+            icon
                 .font(.system(size: size, weight: .regular))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(dimmed ? Color.white.opacity(hovering ? 0.85 : 0.55) : .white)

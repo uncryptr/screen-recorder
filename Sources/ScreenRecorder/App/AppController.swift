@@ -152,8 +152,8 @@ final class AppController: ObservableObject {
             overlay.onConfirm = { [weak self] in self?.performCapture() }
             overlay.show()
             selectionOverlay = overlay
-        } else if mode == .screenshotWindow {
-            let picker = WindowPicker()
+        } else if mode.picksWindow {
+            let picker = WindowPicker(recording: mode.isRecording)
             picker.onPick = { [weak self] id, screen in self?.begin(.window(id), screen: screen) }
             picker.show()
             windowPicker = picker
@@ -232,7 +232,7 @@ final class AppController: ObservableObject {
             guard let selection, let screen = NSScreen.with(displayID: selection.displayID) else { return }
             if prefs.rememberSelection { prefs.lastSelection = selection }
             begin(.region(selection), screen: screen)
-        case .screenshotWindow:
+        case .screenshotWindow, .recordWindow:
             break
         }
     }

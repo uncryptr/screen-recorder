@@ -17,9 +17,11 @@ final class WindowPicker {
         didSet { windows.forEach { $0.contentView?.needsDisplay = true } }
     }
 
-    init() {
+    /// The camera pointer for screenshots; recording uses the normal pointer.
+    init(recording: Bool = false) {
+        let cursor = recording ? NSCursor.arrow : Cursors.camera
         for screen in NSScreen.screens {
-            windows.append(OverlayWindow(screen: screen, view: WindowPickerView(picker: self)))
+            windows.append(OverlayWindow(screen: screen, view: WindowPickerView(picker: self, cursor: cursor)))
         }
     }
 
@@ -68,9 +70,11 @@ final class WindowPicker {
 
 private final class WindowPickerView: NSView {
     private weak var picker: WindowPicker?
+    private let cursor: NSCursor
 
-    init(picker: WindowPicker) {
+    init(picker: WindowPicker, cursor: NSCursor) {
         self.picker = picker
+        self.cursor = cursor
         super.init(frame: .zero)
     }
 
@@ -83,8 +87,8 @@ private final class WindowPickerView: NSView {
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeAlways, .inVisibleRect, .cursorUpdate], owner: self))
     }
 
-    override func cursorUpdate(with event: NSEvent) { Cursors.camera.set() }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: Cursors.camera) }
+    override func cursorUpdate(with event: NSEvent) { cursor.set() }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
 
     override func mouseMoved(with event: NSEvent) {
         picker?.mouseMoved(to: NSEvent.mouseLocation)

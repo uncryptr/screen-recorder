@@ -65,10 +65,6 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, @unchecked Sen
 
     func start() async throws {
         let content = try await ShareableContent.current()
-        guard let displayID = options.target.displayID else { throw CaptureError.displayNotFound }
-        let (filter, display) = try ShareableContent.displayFilter(displayID, in: content)
-        let scale = CGFloat(filter.pointPixelScale)
-
         let config = SCStreamConfiguration()
         config.minimumFrameInterval = CMTime(value: 1, timescale: options.frameRate)
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
@@ -78,13 +74,31 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, @unchecked Sen
         config.capturesAudio = false
         config.queueDepth = 8
 
-        if case .region(let selection) = options.target {
+        let filter: SCContentFilter
+        switch options.target {
+        case .window(let id):
+            // Only this window, wherever it moves and whatever covers it.
+            guard let window = content.windows.first(where: { $0.windowID == id }) else { throw CaptureError.windowNotFound }
+            filter = SCContentFilter(desktopIndependentWindow: window)
+            let info = SCShareableContent.info(for: filter)
+            config.ignoreShadowsSingleWindow = true
+            // The video keeps its size; a resized window is scaled to fit.
+            config.scalesToFit = true
+            config.preservesAspectRatio = true
+            (config.width, config.height) = ShareableContent.pixelSize(points: info.contentRect.size,
+                                                                       scale: CGFloat(info.pointPixelScale))
+        case .region(let selection):
             guard let screen = NSScreen.with(displayID: selection.displayID) else { throw CaptureError.displayNotFound }
+            let (displayFilter, _) = try ShareableContent.displayFilter(selection.displayID, in: content)
+            filter = displayFilter
             config.sourceRect = screen.captureRect(fromLocal: selection.rect)
-            (config.width, config.height) = ShareableContent.pixelSize(points: selection.rect.size, scale: scale)
-        } else {
+            (config.width, config.height) = ShareableContent.pixelSize(points: selection.rect.size,
+                                                                       scale: CGFloat(filter.pointPixelScale))
+        case .display(let id):
+            let (displayFilter, display) = try ShareableContent.displayFilter(id, in: content)
+            filter = displayFilter
             (config.width, config.height) = ShareableContent.pixelSize(
-                points: CGSize(width: display.width, height: display.height), scale: scale)
+                points: CGSize(width: display.width, height: display.height), scale: CGFloat(filter.pointPixelScale))
         }
         if let mic = options.microphoneID {
             config.captureMicrophone = true
