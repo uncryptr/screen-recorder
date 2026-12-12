@@ -41,14 +41,15 @@ enum OutputHandler {
     }
 
     /// Moves or writes the capture to its destination and returns where the file now lives.
+    /// Recordings always end up as a file: with Clipboard, Mail, Messages or QuickTime Player they are
+    /// saved to Downloads first and that file is handed on.
     static func deliver(file source: URL, kind: Kind, destination: SaveDestination, image: NSImage? = nil) throws -> URL {
-        let name = source.lastPathComponent
-
         if let folder = destination.folderURL {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let target = uniqueURL(in: folder, name: name)
-            try FileManager.default.moveItem(at: source, to: target)
-            return target
+            return try move(source, to: folder)
+        }
+        var source = source
+        if kind == .recording, let downloads = SaveDestination.downloads.folderURL {
+            source = try move(source, to: downloads)
         }
 
         switch destination {
@@ -70,6 +71,13 @@ enum OutputHandler {
             break
         }
         return source
+    }
+
+    private static func move(_ source: URL, to folder: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let target = uniqueURL(in: folder, name: source.lastPathComponent)
+        try FileManager.default.moveItem(at: source, to: target)
+        return target
     }
 
     static func open(_ url: URL, kind: Kind) {

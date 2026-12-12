@@ -35,6 +35,7 @@ enum CaptureMode: String, CaseIterable {
 enum SaveDestination: Hashable {
     case desktop
     case documents
+    case downloads
     case clipboard
     case mail
     case messages
@@ -45,6 +46,7 @@ enum SaveDestination: Hashable {
         switch self {
         case .desktop: "desktop"
         case .documents: "documents"
+        case .downloads: "downloads"
         case .clipboard: "clipboard"
         case .mail: "mail"
         case .messages: "messages"
@@ -57,6 +59,7 @@ enum SaveDestination: Hashable {
         switch storageValue {
         case "desktop": self = .desktop
         case "documents": self = .documents
+        case "downloads": self = .downloads
         case "clipboard": self = .clipboard
         case "mail": self = .mail
         case "messages": self = .messages
@@ -73,6 +76,7 @@ enum SaveDestination: Hashable {
         switch self {
         case .desktop: return fm.urls(for: .desktopDirectory, in: .userDomainMask).first
         case .documents: return fm.urls(for: .documentDirectory, in: .userDomainMask).first
+        case .downloads: return fm.urls(for: .downloadsDirectory, in: .userDomainMask).first
         case .folder(let url): return url
         default: return nil
         }
@@ -122,7 +126,7 @@ final class Preferences: ObservableObject {
         Self.seedFromSystemScreenshotSettings()
         let d = UserDefaults.standard
         mode = CaptureMode(rawValue: d.string(forKey: "mode") ?? "") ?? .recordSelection
-        destination = SaveDestination(storageValue: d.string(forKey: "destination") ?? "") ?? .desktop
+        destination = SaveDestination(storageValue: d.string(forKey: "destination") ?? "") ?? .downloads
         recentFolders = (d.stringArray(forKey: "recentFolders") ?? []).map { URL(fileURLWithPath: $0, isDirectory: true) }
         timerSeconds = d.integer(forKey: "timerSeconds")
         microphoneID = d.string(forKey: "microphoneID")

@@ -56,7 +56,7 @@ Drag a region and it is captured on release, saved like the toolbar's screenshot
 
 Options:
 
-- **Save to**: Desktop, Documents, Clipboard, Mail, Messages, Preview or QuickTime Player, or any folder (the last three are listed)
+- **Save to**: Desktop, Documents, Downloads (the default), Clipboard, Mail, Messages, Preview or QuickTime Player, or any folder (the last three are listed). Recordings are always kept as a file: with Clipboard, Mail, Messages or QuickTime Player they go to Downloads and that file is copied or handed on
 - **Timer**: none, 5 or 10 seconds
 - **Microphone** (recording modes): none or any connected input
 - **Show Floating Thumbnail**, **Remember Last Selection**, **Show Mouse Pointer** (screenshots) or **Show Mouse Clicks** (recordings)

@@ -158,6 +158,7 @@ private struct OptionsMenu: View {
                 Picker("Save to", selection: $prefs.destination) {
                     Text("Desktop").tag(SaveDestination.desktop)
                     Text("Documents").tag(SaveDestination.documents)
+                    Text("Downloads").tag(SaveDestination.downloads)
                     Text("Clipboard").tag(SaveDestination.clipboard)
                     Text("Mail").tag(SaveDestination.mail)
                     Text("Messages").tag(SaveDestination.messages)
