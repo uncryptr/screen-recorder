@@ -53,16 +53,18 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
 }
 
 /// One drawn element. Coordinates are in image points, origin bottom-left.
-struct Annotation: Identifiable {
-    enum Kind {
+struct Annotation: Identifiable, Equatable {
+    enum Kind: Equatable {
         case rectangle(CGRect)
         case ellipse(CGRect)
         case line(CGPoint, CGPoint)
         case arrow(CGPoint, CGPoint)
         case pen([CGPoint])
         case highlighter(CGRect)
-        case text(CGPoint, String)
-        case step(CGPoint, Int)
+        /// Origin, text, font size.
+        case text(CGPoint, String, CGFloat)
+        /// Center, number, radius.
+        case step(CGPoint, Int, CGFloat)
         case pixelate(CGRect)
     }
 
@@ -84,11 +86,10 @@ struct Annotation: Identifiable {
             let xs = points.map(\.x), ys = points.map(\.y)
             guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return .zero }
             return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-        case .text(let origin, let string):
-            let size = (string as NSString).size(withAttributes: AnnotationRenderer.textAttributes(color: color, width: width))
+        case .text(let origin, let string, let fontSize):
+            let size = (string as NSString).size(withAttributes: AnnotationRenderer.textAttributes(color: color, size: fontSize))
             return CGRect(origin: origin, size: size)
-        case .step(let center, _):
-            let r = Self.stepRadius(for: width)
+        case .step(let center, _, let r):
             return CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
         }
     }
@@ -119,8 +120,116 @@ struct Annotation: Identifiable {
         case .line(let a, let b): copy.kind = .line(m(a), m(b))
         case .arrow(let a, let b): copy.kind = .arrow(m(a), m(b))
         case .pen(let points): copy.kind = .pen(points.map(m))
-        case .text(let o, let s): copy.kind = .text(m(o), s)
-        case .step(let c, let n): copy.kind = .step(m(c), n)
+        case .text(let o, let s, let size): copy.kind = .text(m(o), s, size)
+        case .step(let c, let n, let r): copy.kind = .step(m(c), n, r)
+        }
+        return copy
+    }
+
+    // MARK: Handles
+
+    enum Handle: Equatable {
+        /// Index into the box: 0 bottom-left, 1 bottom, 2 bottom-right, 3 right, 4 top-right, 5 top, 6 top-left, 7 left.
+        case box(Int)
+        case start
+        case end
+    }
+
+    /// Text and steps scale as a whole, so they only get corner handles and keep their proportions.
+    var keepsAspect: Bool {
+        switch kind {
+        case .text, .step: true
+        default: false
+        }
+    }
+
+    var handles: [(Handle, CGPoint)] {
+        switch kind {
+        case .line(let a, let b), .arrow(let a, let b):
+            return [(.start, a), (.end, b)]
+        default:
+            let indices = keepsAspect ? [0, 2, 4, 6] : Array(0..<8)
+            return indices.map { (.box($0), Self.boxPoint($0, in: bounds)) }
+        }
+    }
+
+    func handle(at p: CGPoint, tolerance: CGFloat) -> Handle? {
+        handles.first { hypot($0.1.x - p.x, $0.1.y - p.y) <= tolerance }?.0
+    }
+
+    static func boxPoint(_ index: Int, in r: CGRect) -> CGPoint {
+        switch index {
+        case 0: CGPoint(x: r.minX, y: r.minY)
+        case 1: CGPoint(x: r.midX, y: r.minY)
+        case 2: CGPoint(x: r.maxX, y: r.minY)
+        case 3: CGPoint(x: r.maxX, y: r.midY)
+        case 4: CGPoint(x: r.maxX, y: r.maxY)
+        case 5: CGPoint(x: r.midX, y: r.maxY)
+        case 6: CGPoint(x: r.minX, y: r.maxY)
+        default: CGPoint(x: r.minX, y: r.midY)
+        }
+    }
+
+    /// This annotation with `handle` dragged to `p`. Call it on the annotation as it was when the drag began.
+    func dragging(_ handle: Handle, to p: CGPoint, keepAspect: Bool) -> Annotation {
+        var copy = self
+        switch (handle, kind) {
+        case (.start, .line(_, let b)): copy.kind = .line(p, b)
+        case (.end, .line(let a, _)): copy.kind = .line(a, p)
+        case (.start, .arrow(_, let b)): copy.kind = .arrow(p, b)
+        case (.end, .arrow(let a, _)): copy.kind = .arrow(a, p)
+        case (.box(let index), _):
+            copy = fitted(to: resizedBox(index, to: p, keepAspect: keepAspect || keepsAspect))
+        default: break
+        }
+        return copy
+    }
+
+    private func resizedBox(_ index: Int, to p: CGPoint, keepAspect: Bool) -> CGRect {
+        let b = bounds
+        let minimum: CGFloat = 4
+        let movesLeft = [0, 6, 7].contains(index), movesRight = [2, 3, 4].contains(index)
+        let movesBottom = [0, 1, 2].contains(index), movesTop = [4, 5, 6].contains(index)
+
+        if keepAspect, [0, 2, 4, 6].contains(index), b.width > 0, b.height > 0 {
+            // Scale from the opposite corner.
+            let anchor = Self.boxPoint((index + 4) % 8, in: b)
+            let scale = max(abs(p.x - anchor.x) / b.width, abs(p.y - anchor.y) / b.height, minimum / min(b.width, b.height))
+            let w = b.width * scale, h = b.height * scale
+            let x = p.x >= anchor.x ? anchor.x : anchor.x - w
+            let y = p.y >= anchor.y ? anchor.y : anchor.y - h
+            return CGRect(x: x, y: y, width: w, height: h)
+        }
+
+        var minX = b.minX, maxX = b.maxX, minY = b.minY, maxY = b.maxY
+        if movesLeft { minX = p.x }
+        if movesRight { maxX = p.x }
+        if movesBottom { minY = p.y }
+        if movesTop { maxY = p.y }
+        return CGRect(x: min(minX, maxX), y: min(minY, maxY),
+                      width: max(minimum, abs(maxX - minX)), height: max(minimum, abs(maxY - minY)))
+    }
+
+    /// Maps the geometry from the current bounds onto `rect`.
+    private func fitted(to rect: CGRect) -> Annotation {
+        var copy = self
+        let b = bounds
+        switch kind {
+        case .rectangle: copy.kind = .rectangle(rect)
+        case .ellipse: copy.kind = .ellipse(rect)
+        case .highlighter: copy.kind = .highlighter(rect)
+        case .pixelate: copy.kind = .pixelate(rect)
+        case .pen(let points):
+            let sx = b.width > 0 ? rect.width / b.width : 1
+            let sy = b.height > 0 ? rect.height / b.height : 1
+            copy.kind = .pen(points.map { CGPoint(x: rect.minX + ($0.x - b.minX) * sx, y: rect.minY + ($0.y - b.minY) * sy) })
+        case .text(_, let string, let size):
+            let scale = b.height > 0 ? rect.height / b.height : 1
+            copy.kind = .text(rect.origin, string, max(6, size * scale))
+        case .step(_, let number, _):
+            copy.kind = .step(CGPoint(x: rect.midX, y: rect.midY), number, max(6, min(rect.width, rect.height) / 2))
+        case .line, .arrow:
+            break
         }
         return copy
     }
@@ -136,13 +245,13 @@ struct Annotation: Identifiable {
 
 /// Draws annotations into the current graphics context (image point coordinates).
 enum AnnotationRenderer {
-    static func textAttributes(color: NSColor, width: CGFloat) -> [NSAttributedString.Key: Any] {
+    static func textAttributes(color: NSColor, size: CGFloat) -> [NSAttributedString.Key: Any] {
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
         shadow.shadowBlurRadius = 2
         shadow.shadowOffset = NSSize(width: 0, height: -1)
         return [
-            .font: NSFont.systemFont(ofSize: Annotation.fontSize(for: width), weight: .semibold),
+            .font: NSFont.systemFont(ofSize: size, weight: .semibold),
             .foregroundColor: color,
             .shadow: shadow,
         ]
@@ -197,11 +306,10 @@ enum AnnotationRenderer {
             r.fill(using: .sourceOver)
             NSGraphicsContext.restoreGraphicsState()
 
-        case .text(let origin, let string):
-            (string as NSString).draw(at: origin, withAttributes: textAttributes(color: color, width: width))
+        case .text(let origin, let string, let size):
+            (string as NSString).draw(at: origin, withAttributes: textAttributes(color: color, size: size))
 
-        case .step(let center, let number):
-            let radius = Annotation.stepRadius(for: width)
+        case .step(let center, let number, let radius):
             color.setFill()
             NSBezierPath(ovalIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)).fill()
             let attrs: [NSAttributedString.Key: Any] = [

@@ -51,8 +51,10 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
     private var redoStack: [[Annotation]] = []
     private var current: Annotation?
     private var selectedID: UUID?
-    private var dragStart: CGPoint?
-    private var lastPoint: CGPoint?
+    private var drag: Drag?
+    /// Annotations when the current drag began, for its undo step.
+    private var snapshot: [Annotation]?
+    private lazy var lastTool = model.tool
     private var textField: NSTextField?
     private var textOrigin: CGPoint = .zero
     private var observation: AnyCancellable?
@@ -79,6 +81,8 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
 
     // MARK: Drawing
 
+    private var selected: Annotation? { annotations.first { $0.id == selectedID } }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
@@ -88,10 +92,26 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         for annotation in annotations + (current.map { [$0] } ?? []) {
             AnnotationRenderer.draw(annotation, base: base, scale: pixelScale, imageSize: imageSize)
         }
-        if let selected = annotations.first(where: { $0.id == selectedID }) {
-            DashedOutline.draw(around: selected.bounds.insetBy(dx: -4 - selected.width / 2, dy: -4 - selected.width / 2))
-        }
         ctx.restoreGState()
+
+        // Selection: a dashed box (not for lines) and handles, at screen size whatever the zoom.
+        guard let selected else { return }
+        if selected.handles.first?.0 != .start {
+            let b = selected.bounds
+            DashedOutline.draw(around: CGRect(x: b.minX * viewScale, y: b.minY * viewScale,
+                                              width: b.width * viewScale, height: b.height * viewScale))
+        }
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.5)
+        shadow.shadowBlurRadius = 2
+        NSGraphicsContext.saveGraphicsState()
+        shadow.set()
+        NSColor.white.setFill()
+        for (_, p) in selected.handles {
+            let v = CGPoint(x: p.x * viewScale, y: p.y * viewScale)
+            NSBezierPath(ovalIn: CGRect(x: v.x - 4.5, y: v.y - 4.5, width: 9, height: 9)).fill()
+        }
+        NSGraphicsContext.restoreGraphicsState()
     }
 
     /// The final image at full resolution.
@@ -143,19 +163,44 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         if let id = selectedID, !annotations.contains(where: { $0.id == id }) { selectedID = nil }
         model.canUndo = !undoStack.isEmpty
         model.canRedo = !redoStack.isEmpty
+        window?.invalidateCursorRects(for: self)
+        needsDisplay = true
+    }
+
+    private func select(_ id: UUID?) {
+        selectedID = id
+        // Show the selection's color and width in the tool bar.
+        if let selected {
+            if let index = AnnotationModel.palette.firstIndex(of: selected.color) { model.colorIndex = index }
+            model.width = selected.width
+        }
+        window?.invalidateCursorRects(for: self)
         needsDisplay = true
     }
 
     private func modelChanged() {
-        // Changing color or width applies to the selected annotation, like in most editors.
-        if let id = selectedID, let index = annotations.firstIndex(where: { $0.id == id }),
-           annotations[index].color != model.color || annotations[index].width != model.width {
-            var new = annotations
-            new[index].color = model.color
-            new[index].width = model.width
-            commit(new)
+        if model.tool != lastTool {
+            lastTool = model.tool
+            if model.tool != .select { selectedID = nil }
         }
-        if model.tool != .select { selectedID = nil }
+        // Changing color or width applies to the selected annotation, like in most editors.
+        if let id = selectedID, let index = annotations.firstIndex(where: { $0.id == id }) {
+            var annotation = annotations[index]
+            if annotation.width != model.width {
+                annotation.width = model.width
+                switch annotation.kind {
+                case .text(let o, let s, _): annotation.kind = .text(o, s, Annotation.fontSize(for: model.width))
+                case .step(let c, let n, _): annotation.kind = .step(c, n, Annotation.stepRadius(for: model.width))
+                default: break
+                }
+            }
+            annotation.color = model.color
+            if annotation != annotations[index] {
+                var new = annotations
+                new[index] = annotation
+                commit(new)
+            }
+        }
         textField?.textColor = model.color
         window?.invalidateCursorRects(for: self)
         needsDisplay = true
@@ -163,18 +208,36 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
 
     private var nextStepNumber: Int {
         let numbers = annotations.compactMap { a -> Int? in
-            if case .step(_, let n) = a.kind { return n } else { return nil }
+            if case .step(_, let n, _) = a.kind { return n } else { return nil }
         }
         return (numbers.max() ?? 0) + 1
     }
 
     // MARK: Mouse
 
+    private enum Drag {
+        case create(start: CGPoint)
+        case move(last: CGPoint)
+        case handle(Annotation.Handle, original: Annotation)
+    }
+
+    /// Handles are grabbed within 8 screen points.
+    private var handleTolerance: CGFloat { 8 / viewScale }
+
     override func resetCursorRects() {
         switch model.tool {
         case .select: addCursorRect(bounds, cursor: .arrow)
         case .text: addCursorRect(bounds, cursor: .iBeam)
         default: addCursorRect(bounds, cursor: .crosshair)
+        }
+        guard let selected else { return }
+        let positions: [NSCursor.FrameResizePosition] = [.bottomLeft, .bottom, .bottomRight, .right, .topRight, .top, .topLeft, .left]
+        for (handle, p) in selected.handles {
+            let rect = CGRect(x: p.x * viewScale - 8, y: p.y * viewScale - 8, width: 16, height: 16)
+            switch handle {
+            case .box(let index): addCursorRect(rect, cursor: .frameResize(position: positions[index], directions: .all))
+            case .start, .end: addCursorRect(rect, cursor: .crosshair)
+            }
         }
     }
 
@@ -189,18 +252,21 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
             if model.tool == .text { return }
         }
         let p = imagePoint(event)
-        dragStart = p
-        lastPoint = p
+        snapshot = annotations
         let color = model.color, width = model.width
+
+        // The selected shape's handles work in every tool.
+        if let selected, let handle = selected.handle(at: p, tolerance: handleTolerance) {
+            drag = .handle(handle, original: selected)
+            return
+        }
 
         switch model.tool {
         case .select:
-            selectedID = annotations.last(where: { $0.contains(p) })?.id
-            if let selected = annotations.first(where: { $0.id == selectedID }) {
-                model.colorIndex = AnnotationModel.palette.firstIndex(of: selected.color) ?? model.colorIndex
-                model.width = selected.width
-            }
-            if selectedID != nil { undoStack.append(annotations); redoStack.removeAll() }
+            select(annotations.last(where: { $0.contains(p) })?.id)
+            drag = selectedID == nil ? nil : .move(last: p)
+            if selectedID != nil { NSCursor.closedHand.set() }
+            return
         case .rectangle: current = Annotation(kind: .rectangle(CGRect(origin: p, size: .zero)), color: color, width: width)
         case .ellipse: current = Annotation(kind: .ellipse(CGRect(origin: p, size: .zero)), color: color, width: width)
         case .highlighter: current = Annotation(kind: .highlighter(CGRect(origin: p, size: .zero)), color: color, width: width)
@@ -209,68 +275,100 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         case .arrow: current = Annotation(kind: .arrow(p, p), color: color, width: width)
         case .pen: current = Annotation(kind: .pen([p]), color: color, width: width)
         case .step:
-            commit(annotations + [Annotation(kind: .step(p, nextStepNumber), color: color, width: width)])
+            let step = Annotation(kind: .step(p, nextStepNumber, Annotation.stepRadius(for: width)), color: color, width: width)
+            commit(annotations + [step])
+            select(step.id)
+            return
         case .text:
+            selectedID = nil
             beginTextEditing(at: p)
+            return
         }
+        selectedID = nil
+        drag = .create(start: p)
         needsDisplay = true
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start = dragStart else { return }
+        guard let drag else { return }
         var p = imagePoint(event)
         p.x = min(max(p.x, 0), imageSize.width)
         p.y = min(max(p.y, 0), imageSize.height)
         let shift = event.modifierFlags.contains(.shift)
 
-        if model.tool == .select {
-            guard let id = selectedID, let last = lastPoint, let index = annotations.firstIndex(where: { $0.id == id }) else { return }
+        switch drag {
+        case .move(let last):
+            guard let index = annotations.firstIndex(where: { $0.id == selectedID }) else { return }
             annotations[index] = annotations[index].moved(by: CGSize(width: p.x - last.x, height: p.y - last.y))
-            lastPoint = p
-            needsDisplay = true
-            return
-        }
+            self.drag = .move(last: p)
 
-        guard var annotation = current else { return }
-        func box() -> CGRect {
-            var w = p.x - start.x, h = p.y - start.y
-            if shift { let side = max(abs(w), abs(h)); w = w < 0 ? -side : side; h = h < 0 ? -side : side }
-            return CGRect(x: min(start.x, start.x + w), y: min(start.y, start.y + h), width: abs(w), height: abs(h))
+        case .handle(let handle, let original):
+            guard let index = annotations.firstIndex(where: { $0.id == original.id }) else { return }
+            var target = p
+            if shift, case .start = handle, case .line(_, let b) = original.kind { target = snapped(p, from: b) }
+            if shift, case .start = handle, case .arrow(_, let b) = original.kind { target = snapped(p, from: b) }
+            if shift, case .end = handle, case .line(let a, _) = original.kind { target = snapped(p, from: a) }
+            if shift, case .end = handle, case .arrow(let a, _) = original.kind { target = snapped(p, from: a) }
+            annotations[index] = original.dragging(handle, to: target, keepAspect: shift)
+
+        case .create(let start):
+            guard var annotation = current else { return }
+            func box() -> CGRect {
+                var w = p.x - start.x, h = p.y - start.y
+                if shift { let side = max(abs(w), abs(h)); w = w < 0 ? -side : side; h = h < 0 ? -side : side }
+                return CGRect(x: min(start.x, start.x + w), y: min(start.y, start.y + h), width: abs(w), height: abs(h))
+            }
+            let end = shift ? snapped(p, from: start) : p
+            switch annotation.kind {
+            case .rectangle: annotation.kind = .rectangle(box())
+            case .ellipse: annotation.kind = .ellipse(box())
+            case .highlighter: annotation.kind = .highlighter(box())
+            case .pixelate: annotation.kind = .pixelate(box())
+            case .line: annotation.kind = .line(start, end)
+            case .arrow: annotation.kind = .arrow(start, end)
+            case .pen(let points): annotation.kind = .pen(points + [p])
+            default: break
+            }
+            current = annotation
         }
-        func end() -> CGPoint {
-            guard shift else { return p }
-            // Snap to 45 degree steps.
-            let angle = (atan2(p.y - start.y, p.x - start.x) / (.pi / 4)).rounded() * (.pi / 4)
-            let length = hypot(p.x - start.x, p.y - start.y)
-            return CGPoint(x: start.x + cos(angle) * length, y: start.y + sin(angle) * length)
-        }
-        switch annotation.kind {
-        case .rectangle: annotation.kind = .rectangle(box())
-        case .ellipse: annotation.kind = .ellipse(box())
-        case .highlighter: annotation.kind = .highlighter(box())
-        case .pixelate: annotation.kind = .pixelate(box())
-        case .line: annotation.kind = .line(start, end())
-        case .arrow: annotation.kind = .arrow(start, end())
-        case .pen(let points): annotation.kind = .pen(points + [p])
-        default: break
-        }
-        current = annotation
-        lastPoint = p
         needsDisplay = true
     }
 
+    /// Snaps `p` to 45 degree steps around `origin`.
+    private func snapped(_ p: CGPoint, from origin: CGPoint) -> CGPoint {
+        let angle = (atan2(p.y - origin.y, p.x - origin.x) / (.pi / 4)).rounded() * (.pi / 4)
+        let length = hypot(p.x - origin.x, p.y - origin.y)
+        return CGPoint(x: origin.x + cos(angle) * length, y: origin.y + sin(angle) * length)
+    }
+
     override func mouseUp(with event: NSEvent) {
-        defer { dragStart = nil; lastPoint = nil; current = nil; needsDisplay = true }
-        if model.tool == .select {
-            // Nothing moved: drop the undo step mouseDown prepared.
-            if let start = dragStart, let end = lastPoint, start == end, selectedID != nil { undoStack.removeLast() }
-            changed()
-            return
+        defer {
+            drag = nil
+            current = nil
+            snapshot = nil
+            window?.invalidateCursorRects(for: self)
+            needsDisplay = true
         }
-        guard let annotation = current else { return }
-        let b = annotation.bounds
-        let big = { if case .pen = annotation.kind { return true } else { return max(b.width, b.height) >= 3 } }()
-        if big { commit(annotations + [annotation]) }
+        switch drag {
+        case .move, .handle:
+            // One undo step for the whole drag, and none if nothing changed.
+            if let snapshot, snapshot != annotations {
+                undoStack.append(snapshot)
+                redoStack.removeAll()
+                changed()
+            }
+        case .create:
+            guard let annotation = current else { return }
+            let b = annotation.bounds
+            let big = { if case .pen = annotation.kind { return true } else { return max(b.width, b.height) >= 3 } }()
+            if big {
+                commit(annotations + [annotation])
+                // Keep the new shape selected so it can be adjusted right away.
+                selectedID = annotation.id
+            }
+        case nil:
+            break
+        }
     }
 
     // MARK: Text
@@ -305,7 +403,10 @@ final class AnnotationCanvas: NSView, NSTextFieldDelegate {
         field.removeFromSuperview()
         window?.makeFirstResponder(self)
         guard !text.isEmpty else { return }
-        commit(annotations + [Annotation(kind: .text(origin, text), color: model.color, width: model.width)])
+        let annotation = Annotation(kind: .text(origin, text, Annotation.fontSize(for: model.width)),
+                                    color: model.color, width: model.width)
+        commit(annotations + [annotation])
+        select(annotation.id)
     }
 
     func cancelTextEditing() {
