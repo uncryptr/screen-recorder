@@ -46,7 +46,7 @@ final class SelectionOverlay {
     }
 
     func close() {
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.orderOut(nil); $0.contentView = nil }
         windows.removeAll()
     }
 
@@ -118,7 +118,7 @@ private final class SelectionView: NSView {
     }
 
     private let displayID: CGDirectDisplayID
-    private unowned let overlay: SelectionOverlay
+    private weak var overlay: SelectionOverlay?
     private var drag: Drag?
     private var dragMoved = false
     private var selectionBeforeDrag: ScreenSelection?
@@ -133,7 +133,7 @@ private final class SelectionView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private var localRect: CGRect? {
-        guard let selection = overlay.selection, selection.displayID == displayID else { return nil }
+        guard let selection = overlay?.selection, selection.displayID == displayID else { return nil }
         return selection.rect
     }
 
@@ -141,7 +141,7 @@ private final class SelectionView: NSView {
 
     /// The hovered window's frame on this screen, in view coordinates.
     private var hoveredRect: CGRect? {
-        guard let hovered = overlay.hovered, let window else { return nil }
+        guard let hovered = overlay?.hovered, let window else { return nil }
         let local = hovered.frame.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY).intersection(bounds)
         return local.isEmpty ? nil : local
     }
@@ -225,22 +225,22 @@ private final class SelectionView: NSView {
         guard drag == nil else { return }
         let p = convert(event.locationInWindow, from: nil)
         if let rect = localRect, rect.insetBy(dx: -Self.handleHitRadius, dy: -Self.handleHitRadius).contains(p) {
-            overlay.hovered = nil
+            overlay?.hovered = nil
         } else {
-            overlay.hovered = overlay.window(at: NSEvent.mouseLocation)
+            overlay?.hovered = overlay?.window(at: NSEvent.mouseLocation)
         }
     }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeKey()
         let p = convert(event.locationInWindow, from: nil)
-        selectionBeforeDrag = overlay.selection
+        selectionBeforeDrag = overlay?.selection
         dragMoved = false
         windowUnderClick = nil
 
         if let rect = localRect {
             if event.clickCount == 2, rect.contains(p) {
-                overlay.confirm()
+                overlay?.confirm()
                 return
             }
             if let handle = Handle.allCases.first(where: { hypot(p.x - $0.point(in: rect).x, p.y - $0.point(in: rect).y) <= Self.handleHitRadius }) {
@@ -253,7 +253,7 @@ private final class SelectionView: NSView {
                 return
             }
         }
-        windowUnderClick = overlay.hovered
+        windowUnderClick = overlay?.hovered
         drag = .create(start: clamp(p))
     }
 
@@ -266,7 +266,7 @@ private final class SelectionView: NSView {
         case .create(let start):
             // A small wobble while clicking a window shouldn't start a new rectangle.
             guard dragMoved || hypot(p.x - start.x, p.y - start.y) > 3 else { return }
-            if !dragMoved { overlay.hovered = nil }
+            if !dragMoved { overlay?.hovered = nil }
             rect = CGRect(x: min(start.x, p.x), y: min(start.y, p.y), width: abs(p.x - start.x), height: abs(p.y - start.y))
 
         case .move(let offset):
@@ -291,7 +291,7 @@ private final class SelectionView: NSView {
         }
 
         dragMoved = true
-        overlay.update(ScreenSelection(displayID: displayID, rect: rect.integral))
+        overlay?.update(ScreenSelection(displayID: displayID, rect: rect.integral))
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -304,13 +304,13 @@ private final class SelectionView: NSView {
         if case .create = drag, !dragMoved {
             // A click outside the selection: take the window under the pointer.
             if let window = windowUnderClick, let frame = hoveredFrame(of: window) {
-                overlay.update(ScreenSelection(displayID: displayID, rect: frame))
-                overlay.hovered = nil
+                overlay?.update(ScreenSelection(displayID: displayID, rect: frame))
+                overlay?.hovered = nil
             }
             return
         }
         if let rect = localRect, rect.width < Self.minSize || rect.height < Self.minSize {
-            overlay.update(selectionBeforeDrag)
+            overlay?.update(selectionBeforeDrag)
         }
     }
 

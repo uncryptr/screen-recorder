@@ -62,7 +62,7 @@ final class QuickCaptureOverlay {
     }
 
     func close() {
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.orderOut(nil); $0.contentView = nil }
         windows.removeAll()
     }
 
@@ -171,7 +171,7 @@ final class QuickCaptureOverlay {
 }
 
 private final class QuickCaptureView: NSView {
-    private unowned let overlay: QuickCaptureOverlay
+    private weak var overlay: QuickCaptureOverlay?
 
     init(overlay: QuickCaptureOverlay) {
         self.overlay = overlay
@@ -191,20 +191,20 @@ private final class QuickCaptureView: NSView {
     }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: overlay.windowMode ? Cursors.camera : .crosshair)
+        addCursorRect(bounds, cursor: overlay?.windowMode == true ? Cursors.camera : .crosshair)
     }
 
     override func cursorUpdate(with event: NSEvent) {
-        (overlay.windowMode ? Cursors.camera : NSCursor.crosshair).set()
+        (overlay?.windowMode == true ? Cursors.camera : NSCursor.crosshair).set()
     }
 
-    override func mouseMoved(with event: NSEvent) { overlay.mouseMoved() }
-    override func mouseDown(with event: NSEvent) { if let screen { overlay.mouseDown(on: screen) } }
-    override func mouseDragged(with event: NSEvent) { overlay.mouseDragged() }
-    override func mouseUp(with event: NSEvent) { overlay.mouseUp() }
-    override func keyDown(with event: NSEvent) { overlay.keyDown(event) }
-    override func keyUp(with event: NSEvent) { overlay.keyUp(event) }
-    override func flagsChanged(with event: NSEvent) { overlay.flagsChanged(event) }
+    override func mouseMoved(with event: NSEvent) { overlay?.mouseMoved() }
+    override func mouseDown(with event: NSEvent) { if let screen { overlay?.mouseDown(on: screen) } }
+    override func mouseDragged(with event: NSEvent) { overlay?.mouseDragged() }
+    override func mouseUp(with event: NSEvent) { overlay?.mouseUp() }
+    override func keyDown(with event: NSEvent) { overlay?.keyDown(event) }
+    override func keyUp(with event: NSEvent) { overlay?.keyUp(event) }
+    override func flagsChanged(with event: NSEvent) { overlay?.flagsChanged(event) }
 
     override func draw(_ dirtyRect: NSRect) {
         // Almost invisible, so the window still receives every click.
@@ -212,8 +212,8 @@ private final class QuickCaptureView: NSView {
         bounds.fill()
         guard let window, let screen else { return }
 
-        if overlay.windowMode {
-            if let highlighted = overlay.highlighted {
+        if overlay?.windowMode == true {
+            if let highlighted = overlay?.highlighted {
                 let local = highlighted.frame.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY)
                 NSColor.systemBlue.withAlphaComponent(0.3).setFill()
                 NSBezierPath(roundedRect: local, xRadius: 10, yRadius: 10).fill()
@@ -222,7 +222,7 @@ private final class QuickCaptureView: NSView {
         }
 
         let mouse = NSEvent.mouseLocation
-        if let drag = overlay.drag {
+        if let drag = overlay?.drag {
             guard drag.screen == screen else { return }
             let rect = drag.rect
             NSColor(white: 0.55, alpha: 0.3).setFill()

@@ -31,7 +31,7 @@ final class WindowPicker {
     }
 
     func close() {
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.orderOut(nil); $0.contentView = nil }
         windows.removeAll()
     }
 
@@ -67,7 +67,7 @@ final class WindowPicker {
 }
 
 private final class WindowPickerView: NSView {
-    private unowned let picker: WindowPicker
+    private weak var picker: WindowPicker?
 
     init(picker: WindowPicker) {
         self.picker = picker
@@ -87,19 +87,19 @@ private final class WindowPickerView: NSView {
     override func resetCursorRects() { addCursorRect(bounds, cursor: Cursors.camera) }
 
     override func mouseMoved(with event: NSEvent) {
-        picker.mouseMoved(to: NSEvent.mouseLocation)
+        picker?.mouseMoved(to: NSEvent.mouseLocation)
     }
 
     override func mouseDown(with event: NSEvent) {
         guard let screen = (window as? OverlayWindow)?.screenRef else { return }
-        picker.click(at: NSEvent.mouseLocation, on: screen)
+        picker?.click(at: NSEvent.mouseLocation, on: screen)
     }
 
     override func draw(_ dirtyRect: NSRect) {
         // An almost invisible fill so the window receives clicks everywhere.
         NSColor.black.withAlphaComponent(0.001).setFill()
         bounds.fill()
-        guard let highlighted = picker.highlighted, let window else { return }
+        guard let highlighted = picker?.highlighted, let window else { return }
         let local = highlighted.frame.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY)
         NSColor.systemBlue.withAlphaComponent(0.3).setFill()
         NSBezierPath(roundedRect: local, xRadius: 10, yRadius: 10).fill()
@@ -127,7 +127,7 @@ final class ScreenPicker {
     }
 
     func close() {
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.orderOut(nil); $0.contentView = nil }
         windows.removeAll()
     }
 }
