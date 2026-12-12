@@ -5,9 +5,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
-            let controller = AppController()
-            controller.start()
-            self.controller = controller
+            BackgroundAgent.resolveInstances {
+                BackgroundAgent.setUp()
+                let controller = AppController()
+                controller.start()
+                self.controller = controller
+            }
         }
     }
 

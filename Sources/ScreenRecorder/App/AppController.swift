@@ -23,7 +23,7 @@ final class AppController: ObservableObject {
     @Published private(set) var recordingStartedAt: Date?
     @Published private(set) var hasSelection = false
     @Published private(set) var microphones: [MicrophoneOption] = []
-    @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published private(set) var launchAtLogin = BackgroundAgent.isEnabled
 
     let prefs = Preferences()
 
@@ -454,11 +454,15 @@ final class AppController: ObservableObject {
 
     func setLaunchAtLogin(_ enabled: Bool) {
         do {
-            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            try BackgroundAgent.setEnabled(enabled)
         } catch {
             showError("Open at Login could not be changed.", error)
         }
-        launchAtLogin = SMAppService.mainApp.status == .enabled
+        refreshLaunchAtLogin()
+    }
+
+    func refreshLaunchAtLogin() {
+        launchAtLogin = BackgroundAgent.isEnabled
     }
 
     private func refreshMicrophones() {
