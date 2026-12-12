@@ -22,6 +22,8 @@ final class AppController: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var recordingStartedAt: Date?
     @Published private(set) var hasSelection = false
+    /// Screenshots open in the annotation editor first. Tab switches it; every session starts off.
+    @Published var annotate = false
     @Published private(set) var microphones: [MicrophoneOption] = []
     @Published private(set) var launchAtLogin = BackgroundAgent.isEnabled
 
@@ -46,6 +48,7 @@ final class AppController: ObservableObject {
     private var stopHotKey: HotKey?
     private var modeObserver: AnyCancellable?
     private var selection: ScreenSelection?
+    private var annotationEditor: AnnotationEditor?
 
     func start() {
         toolbarHotKey = HotKey(keyCode: kVK_ANSI_5, modifiers: cmdKey | shiftKey) { [weak self] in
@@ -68,6 +71,7 @@ final class AppController: ObservableObject {
     // MARK: Toolbar
 
     func hotKeyPressed() {
+        guard annotationEditor == nil else { return }
         switch phase {
         case .idle: showToolbar()
         case .choosing, .countdown: cancel()
@@ -87,6 +91,7 @@ final class AppController: ObservableObject {
             selection = SelectionOverlay.defaultSelection(on: screen)
         }
         hasSelection = selection != nil
+        annotate = false
 
         presentToolbar(on: screen)
         installKeyMonitor()
@@ -171,7 +176,7 @@ final class AppController: ObservableObject {
     /// Drag a region (or Space for a window) and capture it right away, without the toolbar.
     /// Control held at the shortcut or when releasing copies the screenshot to the clipboard.
     func startQuickCapture(toClipboard: Bool) {
-        guard quickCapture == nil else { return }
+        guard quickCapture == nil, annotationEditor == nil else { return }
         switch phase {
         case .countdown, .starting: return
         case .choosing: cancel()
@@ -184,14 +189,15 @@ final class AppController: ObservableObject {
             guard let self else { return }
             endQuickCapture()
             let clipboard = toClipboard || NSEvent.modifierFlags.contains(.control)
+            let annotate = overlay.annotate
             let destination = clipboard ? SaveDestination.clipboard : prefs.destination
             switch result {
             case .region(let selection):
                 takeScreenshot(.region(selection), screen: screen, destination: destination,
-                               showPointer: false, thumbnail: !clipboard)
+                               showPointer: false, thumbnail: !clipboard, annotate: annotate)
             case .window(let id, let shadow):
                 takeScreenshot(.window(id), screen: screen, destination: destination,
-                               showPointer: false, windowShadow: shadow, thumbnail: !clipboard)
+                               showPointer: false, windowShadow: shadow, thumbnail: !clipboard, annotate: annotate)
             }
         }
         overlay.onCancel = { [weak self] in self?.endQuickCapture() }
@@ -233,6 +239,7 @@ final class AppController: ObservableObject {
 
     private func begin(_ target: CaptureTarget, screen: NSScreen) {
         let recording = prefs.mode.isRecording
+        let annotate = self.annotate && !recording
         tearDownOverlays()
         toolbar?.orderOut(nil)
         toolbar = nil
@@ -245,7 +252,8 @@ final class AppController: ObservableObject {
                 startRecording(target, screen: screen)
             } else {
                 phase = .idle
-                takeScreenshot(target, screen: screen, destination: prefs.destination, showPointer: prefs.showPointer)
+                takeScreenshot(target, screen: screen, destination: prefs.destination, showPointer: prefs.showPointer,
+                               annotate: annotate)
             }
         }
 
@@ -261,24 +269,64 @@ final class AppController: ObservableObject {
     }
 
     private func takeScreenshot(_ target: CaptureTarget, screen: NSScreen, destination: SaveDestination,
-                                showPointer: Bool, windowShadow: Bool = true, thumbnail: Bool = true) {
+                                showPointer: Bool, windowShadow: Bool = true, thumbnail: Bool = true,
+                                annotate: Bool = false) {
         Task {
+            let result: Screenshotter.Result
             do {
-                let result = try await Screenshotter.capture(target, showPointer: showPointer, windowShadow: windowShadow)
-                OutputHandler.playShutterSound()
-                guard let data = Screenshotter.pngData(result) else { return }
-                let temp = OutputHandler.scratchFolder.appendingPathComponent(OutputHandler.fileName(for: .screenshot))
-                try data.write(to: temp)
-                let image = NSImage(cgImage: result.image,
-                                    size: CGSize(width: CGFloat(result.image.width) / result.scale,
-                                                 height: CGFloat(result.image.height) / result.scale))
-                let url = try OutputHandler.deliver(file: temp, kind: .screenshot, destination: destination, image: image)
-                if thumbnail, prefs.showThumbnail {
-                    ThumbnailPanel.show(image: image, fileURL: url, kind: .screenshot, on: screen)
-                }
+                result = try await Screenshotter.capture(target, showPointer: showPointer, windowShadow: windowShadow)
             } catch {
                 showError("The screenshot could not be taken.", error)
+                return
             }
+            OutputHandler.playShutterSound()
+            guard annotate else {
+                deliverScreenshot(result, screen: screen, destination: destination, thumbnail: thumbnail)
+                return
+            }
+            var region: CGRect?
+            if case .region(let selection) = target {
+                region = selection.rect.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)
+            }
+            let pointSize = CGSize(width: CGFloat(result.image.width) / result.scale,
+                                   height: CGFloat(result.image.height) / result.scale)
+            let editor = AnnotationEditor(
+                image: result.image, scale: result.scale,
+                frame: AnnotationEditor.frame(for: pointSize, on: screen, region: region), screen: screen
+            ) { [weak self] outcome in
+                guard let self else { return }
+                annotationEditor = nil
+                switch outcome {
+                case .save(let image):
+                    deliverScreenshot(.init(image: image, scale: result.scale), screen: screen,
+                                      destination: destination, thumbnail: thumbnail)
+                case .copy(let image):
+                    deliverScreenshot(.init(image: image, scale: result.scale), screen: screen,
+                                      destination: .clipboard, thumbnail: false)
+                case .cancel:
+                    break
+                }
+            }
+            annotationEditor = editor
+            editor.show()
+        }
+    }
+
+    private func deliverScreenshot(_ result: Screenshotter.Result, screen: NSScreen, destination: SaveDestination,
+                                   thumbnail: Bool) {
+        do {
+            guard let data = Screenshotter.pngData(result) else { return }
+            let temp = OutputHandler.scratchFolder.appendingPathComponent(OutputHandler.fileName(for: .screenshot))
+            try data.write(to: temp)
+            let image = NSImage(cgImage: result.image,
+                                size: CGSize(width: CGFloat(result.image.width) / result.scale,
+                                             height: CGFloat(result.image.height) / result.scale))
+            let url = try OutputHandler.deliver(file: temp, kind: .screenshot, destination: destination, image: image)
+            if thumbnail, prefs.showThumbnail {
+                ThumbnailPanel.show(image: image, fileURL: url, kind: .screenshot, on: screen)
+            }
+        } catch {
+            showError("The screenshot could not be saved.", error)
         }
     }
 
@@ -421,6 +469,9 @@ final class AppController: ObservableObject {
             switch Int(event.keyCode) {
             case kVK_Escape:
                 closeToolbar()
+                return nil
+            case kVK_Tab where phase == .choosing && !prefs.mode.isRecording:
+                annotate.toggle()
                 return nil
             case kVK_Return, kVK_ANSI_KeypadEnter:
                 performCapture()

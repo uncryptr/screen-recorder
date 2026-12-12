@@ -7,9 +7,12 @@ final class ToolbarPanel: NSPanel {
     private let hosting: SizeReportingHostingView<AnyView>
     private let tooltips = TooltipController()
     private var screenRef: NSScreen
+    /// When set, the panel sits below this rect (global coordinates), or above it if there is no room.
+    private let anchor: CGRect?
 
-    init(content: some View, screen: NSScreen) {
+    init(content: some View, screen: NSScreen, anchor: CGRect? = nil) {
         screenRef = screen
+        self.anchor = anchor
         hosting = SizeReportingHostingView(rootView: AnyView(content.environment(\.toolbarTooltip, tooltips)))
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = OverlayLevel.toolbar
@@ -41,6 +44,13 @@ final class ToolbarPanel: NSPanel {
         var frame = self.frame
         if keepCenter, frame.width > 0 {
             frame.origin.x = frame.midX - size.width / 2
+        } else if let anchor {
+            let visible = screenRef.visibleFrame
+            var y = anchor.minY - size.height - 10
+            if y < visible.minY + 4 { y = anchor.maxY + 10 }
+            if y + size.height > visible.maxY - 4 { y = anchor.minY + 10 }
+            let x = min(max(anchor.midX - size.width / 2, visible.minX + 4), visible.maxX - size.width - 4)
+            frame.origin = CGPoint(x: x.rounded(), y: y.rounded())
         } else {
             let visible = screenRef.visibleFrame
             frame.origin = CGPoint(x: (visible.midX - size.width / 2).rounded(), y: visible.minY + 28)

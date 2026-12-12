@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 
 /// Cmd+Shift+4: drag a region and it is captured on release. Space switches to picking a window.
 ///
+/// Tab switches between capturing right away and opening the capture in the annotation editor.
 /// While dragging: Shift locks one edge, Option resizes around the start point, holding Space moves
 /// the selection. In window mode, Option-click leaves out the window shadow. Esc cancels.
 @MainActor
@@ -39,6 +40,7 @@ final class QuickCaptureOverlay {
     }
 
     fileprivate private(set) var windowMode = false
+    private(set) var annotate = false
     fileprivate private(set) var highlighted: WindowPicker.Candidate?
     fileprivate private(set) var drag: DragState?
     fileprivate private(set) var spaceHeld = false
@@ -133,6 +135,9 @@ final class QuickCaptureOverlay {
         switch Int(event.keyCode) {
         case kVK_Escape:
             onCancel?()
+        case kVK_Tab:
+            annotate.toggle()
+            redraw()
         case kVK_Space:
             guard !event.isARepeat else { return }
             if drag != nil {
@@ -212,6 +217,10 @@ private final class QuickCaptureView: NSView {
         bounds.fill()
         guard let window, let screen else { return }
 
+        if overlay?.annotate == true, NSMouseInRect(NSEvent.mouseLocation, window.frame, false) {
+            drawBadge("Annotate", near: NSEvent.mouseLocation, in: window)
+        }
+
         if overlay?.windowMode == true {
             if let highlighted = overlay?.highlighted {
                 let local = highlighted.frame.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY)
@@ -238,6 +247,21 @@ private final class QuickCaptureView: NSView {
             let y = Int(window.frame.maxY - mouse.y)
             drawLabel(["\(x)", "\(y)"], near: mouse, in: window)
         }
+    }
+
+    private func drawBadge(_ text: String, near global: CGPoint, in window: NSWindow) {
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+            .foregroundColor: NSColor.white,
+        ]
+        let size = (text as NSString).size(withAttributes: attrs)
+        var pill = CGRect(x: global.x - window.frame.minX + 12, y: global.y - window.frame.minY + 10,
+                          width: size.width + 12, height: size.height + 4)
+        if pill.maxX > bounds.width - 4 { pill.origin.x -= pill.width + 24 }
+        if pill.maxY > bounds.height - 4 { pill.origin.y -= pill.height + 20 }
+        NSColor.controlAccentColor.setFill()
+        NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+        (text as NSString).draw(at: CGPoint(x: pill.minX + 6, y: pill.minY + 2), withAttributes: attrs)
     }
 
     private func drawLabel(_ lines: [String], near global: CGPoint, in window: NSWindow) {

@@ -17,6 +17,12 @@ struct ToolbarView: View {
             } else {
                 ToolbarDivider()
                 ForEach([CaptureMode.screenshotScreen, .screenshotWindow, .screenshotSelection], id: \.self, content: modeButton)
+                ToolbarIconButton(symbol: "pencil.tip.crop.circle", help: "Annotate After Capture (Tab)",
+                                  size: 18, width: 36, selected: controller.annotate && !prefs.mode.isRecording) {
+                    controller.annotate.toggle()
+                }
+                .disabled(prefs.mode.isRecording)
+                .opacity(prefs.mode.isRecording ? 0.35 : 1)
                 ToolbarDivider()
                 ForEach([CaptureMode.recordScreen, .recordSelection], id: \.self, content: modeButton)
                 ToolbarDivider()
@@ -40,18 +46,9 @@ struct ToolbarView: View {
     }
 
     private var captureButton: some View {
-        Button {
+        ToolbarTextButton(title: prefs.mode.isRecording ? "Record" : "Capture") {
             controller.performCapture()
-        } label: {
-            Text(prefs.mode.isRecording ? "Record" : "Capture")
-                .font(.system(size: 13, weight: .medium))
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.16)))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
         .disabled(prefs.mode.usesSelection && !controller.hasSelection)
         .opacity(prefs.mode.usesSelection && !controller.hasSelection ? 0.45 : 1)
         .padding(.leading, 4)
@@ -89,10 +86,11 @@ func elapsedString(from start: Date, to now: Date) -> String {
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
 }
 
-private struct ToolbarIconButton: View {
+struct ToolbarIconButton: View {
     let symbol: String
     let help: String
     var size: CGFloat = 20
+    var width: CGFloat = 42
     var selected = false
     var dimmed = false
     let action: () -> Void
@@ -109,7 +107,7 @@ private struct ToolbarIconButton: View {
                 .font(.system(size: size, weight: .regular))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(dimmed ? Color.white.opacity(hovering ? 0.85 : 0.55) : .white)
-                .frame(width: dimmed ? 30 : 42, height: 34)
+                .frame(width: dimmed ? 30 : width, height: 34)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
                         .fill(Color.white.opacity(selected ? 0.2 : (hovering && !dimmed ? 0.08 : 0)))
@@ -122,7 +120,26 @@ private struct ToolbarIconButton: View {
     }
 }
 
-private struct ToolbarDivider: View {
+struct ToolbarTextButton: View {
+    let title: String
+    var prominent = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(prominent ? 0.16 : 0)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+    }
+}
+
+struct ToolbarDivider: View {
     var body: some View {
         Rectangle()
             .fill(Color.white.opacity(0.18))
@@ -222,7 +239,7 @@ private struct VisualEffectBackground: NSViewRepresentable {
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
-private extension View {
+extension View {
     @ViewBuilder
     func toolbarBackground() -> some View {
         if #available(macOS 26, *) {
