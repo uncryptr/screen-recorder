@@ -8,12 +8,18 @@ enum OverlayLevel {
 }
 
 /// A borderless, transparent window that covers one screen.
-final class OverlayWindow: NSWindow {
+///
+/// It is a non-activating panel: it can become key and receive keys (Esc, Return, Tab, Space)
+/// without the app becoming the active app. Activating from a global shortcut doesn't always work
+/// (macOS may refuse it), and then keys would go to the app that was in front.
+final class OverlayWindow: NSPanel {
     let screenRef: NSScreen
 
     init(screen: NSScreen, view: NSView) {
         screenRef = screen
-        super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = false
         level = OverlayLevel.overlay
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
