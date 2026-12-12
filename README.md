@@ -69,6 +69,8 @@ While you are choosing the area, press <kbd>Tab</kbd>. When you let go, the scre
 
 To record your voice too, choose a microphone under **Options** before you start. While recording, you can drag the dashed frame to show a different part of the screen.
 
+Under **Options**, **Frame Rate** and **Quality** change how videos are saved. 60 frames per second looks smoothest; 30 or fewer is enough for slides and documents. Lower quality makes smaller files (Medium about a third smaller than High, Low about half the size), but small text gets blurrier.
+
 ## Where your files go
 
 Screenshots and recordings are saved in your **Downloads** folder. If you had picked a different folder for the Mac's own screenshots, that folder is used instead.
