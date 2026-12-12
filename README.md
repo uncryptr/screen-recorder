@@ -1,31 +1,38 @@
-# Screen Recorder
+<p align="center">
+  <img src="Resources/AppIcon.png" width="128" height="128" alt="">
+</p>
 
-A replacement for the macOS screenshot tools (Cmd+Shift+5 and Cmd+Shift+4) that saves screen recordings as MP4 instead of MOV. It has the same toolbar, modes and options as the system version, and screenshots work too, so it can take over the shortcuts completely.
+<h1 align="center">Screen Recorder</h1>
 
-Recordings are encoded with x264 while recording (`veryfast`, CRF 18) and written as MP4 (H.264 High, AAC audio from the microphone). That is 5 to 6 times smaller than the system recorder's files at the same quality, with no step after stopping: about 1 to 2 Mbit/s for a Retina screen instead of 3 to 9. It uses one to two CPU cores while the screen changes.
+<p align="center">
+  A modern drop-in replacement for the macOS screenshot toolbar.<br>
+  Records straight to MP4, takes over Cmd+Shift+5 and Cmd+Shift+4, and annotates screenshots.
+</p>
 
-## Requirements
+<p align="center">
+  <a href="../../releases/latest"><b>Download the DMG</b></a> for macOS 26 on Apple silicon
+</p>
 
-- macOS 26 on Apple silicon
-- Xcode 26 or later, or the matching command line tools, to build
-- x264 from Homebrew to build (`brew install x264`); it is linked statically, so the built app doesn't need it
+![The toolbar with a selected area, as with Cmd+Shift+5](docs/toolbar.jpg)
+
+The system toolbar only records MOV. This app has the same toolbar, modes and options, and saves recordings as MP4 (H.264 and AAC) that play everywhere, encoded with x264 while you record: about 1 to 2 Mbit/s for a Retina screen, 5 to 6 times smaller than the system's files at the same quality, with no conversion step after stopping.
+
+On top of the system version:
+
+- Press **Tab** while choosing a screenshot area to draw on it before saving: arrows, shapes, text, numbered steps, highlighter and pixelate.
+- Click a window to set the selection to its frame, and drag the recorded area to a new place while recording.
+- Recordings land in Downloads by default, screenshots wherever Save to points.
+
+![Annotating a screenshot](docs/annotate.jpg)
 
 ## Install
 
-```sh
-scripts/setup-signing.sh   # once, optional but recommended (see below)
-scripts/install.sh         # builds, copies to ~/Applications and starts the app
-```
+1. Download `Screen-Recorder-<version>.dmg` from [Releases](../../releases/latest), open it and drag **Screen Recorder** to Applications. Opening the app straight from the disk image works too: it offers to move itself.
+2. The app is not notarized by Apple, so macOS blocks the first launch. Open **System Settings > Privacy & Security**, scroll down to the message about Screen Recorder and click **Open Anyway**. Alternatively, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Screen Recorder.app"`.
+3. The app asks to turn off the system's screenshot shortcuts (Cmd+Shift+4, Ctrl+Cmd+Shift+4, Cmd+Shift+5). While they are on, macOS handles those keys itself. `scripts/restore-system-shortcut.sh` turns them back on.
+4. The first time you open the toolbar, macOS asks for **Screen Recording** permission. Allow it under Privacy & Security > Screen & System Audio Recording, then press Cmd+Shift+5 again.
 
-On first launch:
-
-1. The app asks to turn off the system's screenshot shortcuts (Cmd+Shift+4, Ctrl+Cmd+Shift+4, Cmd+Shift+5). While they are on, macOS handles those keys itself and this app never sees them. `scripts/restore-system-shortcut.sh` turns them back on.
-2. The first time you open the toolbar, macOS asks for **Screen Recording** permission. Allow it in System Settings > Privacy & Security > Screen & System Audio Recording, then reopen the app.
-3. Nothing else: the app keeps itself running. It writes a launch agent to `~/Library/LaunchAgents/local.screen-recorder.plist`, so it starts at login and is restarted if it ever crashes (errors go to `~/Library/Logs/Screen Recorder.log`). **Quit** stops it until the next login; **Options > Open at Login** removes the agent. macOS shows a one-time "App Background Activity" notice for it.
-
-### Why setup-signing.sh
-
-macOS ties the Screen Recording permission to the app's code signature. Without a certificate, every build is signed ad hoc with a new identity, and macOS asks for the permission again after each rebuild. `setup-signing.sh` creates a self-signed certificate "Screen Recorder Local Signing" in your login keychain (macOS asks for your password once to trust it). `build-app.sh` uses it automatically when it exists.
+After that the app keeps itself running: it starts at login and is restarted if it crashes (see [Running in the background](#running-in-the-background)). To update, drag the new version to Applications and open it; it replaces the running copy.
 
 ## Usage
 
@@ -73,7 +80,7 @@ Screenshots have two modes. By default they are saved right away. Press **Tab** 
 
 | Tool | Key | |
 | --- | --- | --- |
-| Select and move | V | Click a shape to select it, drag to move, Delete removes it. Color and width apply to the selection |
+| Select and move | V | Click a shape to select it and drag to move it. Its handles resize boxes, scale text, steps and pen strokes, and move the ends of lines and arrows (Shift keeps the proportions or snaps to 45 degrees). Delete removes it; color and width apply to the selection |
 | Rectangle, Ellipse | R, E | Shift for a square or circle |
 | Line, Arrow | L, A | Shift snaps to 45 degrees |
 | Pen | P | Freehand |
@@ -82,7 +89,7 @@ Screenshots have two modes. By default they are saved right away. Press **Tab** 
 | Numbered step | S | Each click adds the next number |
 | Pixelate | B | Hides what's under the box |
 
-Seven colors and three stroke widths; tool, color and width are remembered. Cmd+Z and Shift+Cmd+Z undo and redo. **Save** (Return or Cmd+S) saves like any screenshot, **Copy** (Cmd+C) copies to the clipboard, Esc discards.
+A shape you just drew stays selected, so its handles work right away with any tool. Seven colors and three stroke widths; tool, color and width are remembered. Cmd+Z and Shift+Cmd+Z undo and redo. **Save** (Return or Cmd+S) saves like any screenshot, **Copy** (Cmd+C) copies to the clipboard, Esc discards.
 
 ### The floating thumbnail
 
@@ -95,25 +102,39 @@ Click to open the file (Preview for screenshots, QuickTime Player for recordings
 - Clicking a window sets the selection to it, and the recorded area can be moved during a recording (see above).
 - Options also has Open at Login and Quit, because the app has no Dock icon or menu.
 
+## Running in the background
+
+The app has no Dock icon. It writes a launch agent to `~/Library/LaunchAgents/local.screen-recorder.plist`, so launchd starts it at login and restarts it after a crash (errors go to `~/Library/Logs/Screen Recorder.log`). **Quit** in the Options menu stops it until the next login; **Options > Open at Login** removes the agent. macOS shows a one-time "App Background Activity" notice for it.
+
 ## Development
 
-```sh
-swift build                 # debug build
-scripts/build-app.sh        # release .app in build/ (arm64)
-```
-
-Run `.build/debug/ScreenRecorder` from a terminal that has Screen Recording permission to test without installing. To check the recording pipeline without the UI:
+Building needs Xcode 26 (or its command line tools) and x264 from Homebrew. x264 is linked statically, so the built app doesn't need Homebrew.
 
 ```sh
-.build/debug/ScreenRecorder --record-test 3 test.mp4 [--mic]
-ffprobe test.mp4
+brew install x264
+scripts/setup-signing.sh    # once, see below
+scripts/install.sh          # build, copy to ~/Applications and (re)start
+scripts/make-dmg.sh         # build dist/Screen-Recorder-<version>.dmg
 ```
+
+`swift build` makes a debug build. Run `.build/debug/ScreenRecorder` from a terminal that has Screen Recording permission to test without installing. Two hidden modes help during development:
+
+```sh
+.build/debug/ScreenRecorder --record-test 3 test.mp4 [--mic]   # record the main display, no UI
+.build/debug/ScreenRecorder --readme-shots docs                 # render the README screenshots (debug builds only)
+```
+
+The screenshots are taken over a system wallpaper and include only the app's own windows, so nothing else on your screen ends up in them.
+
+### Signing
+
+macOS ties the Screen Recording permission to the app's code signature. Without a certificate every build is signed ad hoc with a new identity, and macOS asks for the permission again after each rebuild. `setup-signing.sh` creates a self-signed certificate "Screen Recorder Local Signing" in your login keychain (macOS asks for your password once to trust it); `build-app.sh` uses it when it exists. DMGs built with it keep the same identity across versions, so the permission survives updates. The certificate does not replace notarization, hence the Open Anyway step above.
 
 ### Layout
 
 | Path | Contents |
 | --- | --- |
-| `Sources/ScreenRecorder/App` | Entry point, `AppController` (session flow), preferences, global hot key, system shortcut switch |
+| `Sources/ScreenRecorder/App` | Entry point, `AppController` (session flow), preferences, global hot key, system shortcut switch, launch agent, move to Applications |
 | `Sources/ScreenRecorder/Toolbar` | The floating toolbar (SwiftUI in an `NSPanel`) and the Options menu |
 | `Sources/ScreenRecorder/Annotate` | Annotation editor: shapes, canvas, tool bar |
 | `Sources/ScreenRecorder/Overlay` | Selection overlay, Cmd+Shift+4 overlay, window and screen pickers, recording frame, countdown |
@@ -121,7 +142,8 @@ ffprobe test.mp4
 | `Sources/X264Encoder` | Small C wrapper around libx264 |
 | `Sources/ScreenRecorder/Output` | File naming and save destinations, floating thumbnail |
 | `Resources` | `Info.plist`, entitlements, app icon (`AppIcon.png` is the 1024 px source) |
-| `scripts` | Build, install, signing and shortcut scripts; `make-icon.swift` redraws the icon |
+| `scripts` | Build, install, DMG, signing and shortcut scripts; `make-icon.swift` redraws the icon |
+| `docs` | README screenshots |
 
 The app's own windows (toolbar, overlays, thumbnail) are excluded from every capture through the ScreenCaptureKit content filter, so they never show up in screenshots or recordings.
 
@@ -130,7 +152,7 @@ The app's own windows (toolbar, overlays, thumbnail) are excluded from every cap
 ```sh
 launchctl bootout gui/$(id -u)/local.screen-recorder
 rm ~/Library/LaunchAgents/local.screen-recorder.plist
-scripts/restore-system-shortcut.sh
-rm -rf ~/Applications/"Screen Recorder.app"
+scripts/restore-system-shortcut.sh   # or turn the shortcuts on in System Settings > Keyboard > Keyboard Shortcuts > Screenshots
+rm -rf "/Applications/Screen Recorder.app" ~/Applications/"Screen Recorder.app"
 defaults delete local.screen-recorder
 ```
